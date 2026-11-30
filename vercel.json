@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/index.js": { "includeFiles": "code/public/**" }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+}
