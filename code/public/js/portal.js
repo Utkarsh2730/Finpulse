@@ -1,12 +1,24 @@
 let currentUser = null;
 
-async function getData(address) {
-  const response = await fetch('/api' + address);
-  const data = await response.json();
+async function readReply(response) {
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (error) {
+    data = { error: 'Something went wrong. Try again.' };
+    if (response.status === 413) {
+      data = { error: 'That file is too big. Receipts can be up to 3 MB.' };
+    }
+  }
   if (!response.ok) {
-    throw new Error(data.error);
+    throw new Error(data.error || 'Something went wrong. Try again.');
   }
   return data;
+}
+
+async function getData(address) {
+  const response = await fetch('/api' + address);
+  return readReply(response);
 }
 
 async function sendData(address, body) {
@@ -17,11 +29,7 @@ async function sendData(address, body) {
     },
     body: JSON.stringify(body)
   });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error);
-  }
-  return data;
+  return readReply(response);
 }
 
 async function signOut() {

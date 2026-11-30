@@ -5,6 +5,28 @@ const db = require('./db.js');
 const router = express.Router();
 
 const TEAM_SIZES = ['1-10 people', '11-50 people', '51-200 people', '200+ people'];
+const MAX_WRONG_TRIES = 10;
+const WAIT_TIME = 5 * 60 * 1000;
+const wrongTries = {};
+
+function tooManyTries(email) {
+  const entry = wrongTries[email];
+  if (!entry) {
+    return false;
+  }
+  if (Date.now() - entry.firstTry > WAIT_TIME) {
+    delete wrongTries[email];
+    return false;
+  }
+  return entry.count >= MAX_WRONG_TRIES;
+}
+
+function addWrongTry(email) {
+  if (!wrongTries[email]) {
+    wrongTries[email] = { count: 0, firstTry: Date.now() };
+  }
+  wrongTries[email].count = wrongTries[email].count + 1;
+}
 
 function clean(value) {
   if (value === undefined || value === null) {
@@ -17,20 +39,20 @@ function isEmail(email) {
   return email.includes('@') && email.includes('.') && !email.includes(' ');
 }
 
-function emailTaken(email) {
-  const user = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+async function emailTaken(email) {
+  const user = await db.get('SELECT id FROM users WHERE email = ?', [email]);
   if (user) {
     return true;
   }
   return false;
 }
 
-function userInfo(user) {
-  const company = db.prepare('SELECT name FROM companies WHERE id = ?').get(user.company_id);
+async function userInfo(user) {
+  const company = await db.get('SELECT name FROM companies WHERE id = ?', [user.company_id]);
   let managerEmail = '';
   let managerName = '';
   if (user.manager_id) {
-    const manager = db.prepare('SELECT name, email FROM users WHERE id = ?').get(user.manager_id);
+    const manager = await db.get('SELECT name, email FROM users WHERE id = ?', [user.manager_id]);
     if (manager) {
       managerEmail = manager.email;
       managerName = manager.name;
@@ -48,12 +70,12 @@ function userInfo(user) {
   };
 }
 
-function signedIn(req, res, next) {
+async function signedIn(req, res, next) {
   if (!req.session.email) {
     res.status(401).json({ error: 'Please sign in.' });
     return;
   }
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(req.session.email);
+  const user = await db.get('SELECT * FROM users WHERE email = ?', [req.session.email]);
   if (!user) {
     res.status(401).json({ error: 'Please sign in.' });
     return;
@@ -70,7 +92,7 @@ function adminOnly(req, res, next) {
   next();
 }
 
-router.post('/companies', function (req, res) {
+router.post('/companies', async function (req, res) {
   const companyName = clean(req.body.companyName);
   const name = clean(req.body.name);
   const teamSize = clean(req.body.teamSize);
@@ -93,67 +115,74 @@ router.post('/companies', function (req, res) {
     res.status(400).json({ error: 'Use a password of at least 8 characters.' });
     return;
   }
-  if (emailTaken(email)) {
+  if (await emailTaken(email)) {
     res.status(409).json({ error: 'This email already has a Finpulse account.' });
     return;
   }
 
   const hash = bcrypt.hashSync(password, 10);
-  const newCompany = db.prepare(`
+  const newCompany = await db.run(`
     INSERT INTO companies (name, team_size)
     VALUES (?, ?)
-  `).run(companyName, teamSize);
+  `, [companyName, teamSize]);
 
-  const newUser = db.prepare(`
+  const newUser = await db.run(`
     INSERT INTO users (company_id, name, email, password_hash, role, is_admin, title)
     VALUES (?, ?, ?, ?, 'manager', 1, 'Admin')
-  `).run(newCompany.lastInsertRowid, name, email, hash);
+  `, [newCompany.lastInsertRowid, name, email, hash]);
 
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(newUser.lastInsertRowid);
+  const user = await db.get('SELECT * FROM users WHERE id = ?', [newUser.lastInsertRowid]);
   req.session.email = user.email;
-  res.status(201).json(userInfo(user));
+  res.status(201).json(await userInfo(user));
 });
 
-router.post('/signin', function (req, res) {
+router.post('/signin', async function (req, res) {
   const email = clean(req.body.email).toLowerCase();
   const password = clean(req.body.password);
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (tooManyTries(email)) {
+    res.status(429).json({ error: 'Too many wrong tries. Wait 5 minutes and try again.' });
+    return;
+  }
+
+  const user = await db.get('SELECT * FROM users WHERE email = ?', [email]);
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    addWrongTry(email);
     res.status(401).json({ error: 'Wrong email or password.' });
     return;
   }
 
+  delete wrongTries[email];
   req.session.email = user.email;
   if (req.body.remember) {
     req.sessionOptions.maxAge = 30 * 24 * 60 * 60 * 1000;
   }
-  res.json(userInfo(user));
+  res.json(await userInfo(user));
 });
 
-router.post('/signout', function (req, res) {
+router.post('/signout', async function (req, res) {
   req.session = null;
   res.json({ ok: true });
 });
 
-router.get('/me', signedIn, function (req, res) {
-  res.json(userInfo(req.user));
+router.get('/me', signedIn, async function (req, res) {
+  res.json(await userInfo(req.user));
 });
 
-router.get('/team', signedIn, adminOnly, function (req, res) {
-  const people = db.prepare(`
+router.get('/team', signedIn, adminOnly, async function (req, res) {
+  const people = await db.all(`
     SELECT * FROM users
     WHERE company_id = ?
     ORDER BY id
-  `).all(req.user.company_id);
+  `, [req.user.company_id]);
   const team = [];
   for (let i = 0; i < people.length; i++) {
-    team.push(userInfo(people[i]));
+    team.push(await userInfo(people[i]));
   }
   res.json(team);
 });
 
-router.post('/team/people', signedIn, adminOnly, function (req, res) {
+router.post('/team/people', signedIn, adminOnly, async function (req, res) {
   const name = clean(req.body.name);
   const email = clean(req.body.email).toLowerCase();
   const role = clean(req.body.role);
@@ -186,27 +215,27 @@ router.post('/team/people', signedIn, adminOnly, function (req, res) {
     res.status(400).json({ error: 'Use a password of at least 8 characters.' });
     return;
   }
-  if (emailTaken(email)) {
+  if (await emailTaken(email)) {
     res.status(409).json({ error: 'This email already has a Finpulse account.' });
     return;
   }
 
   const hash = bcrypt.hashSync(password, 10);
-  db.prepare(`
+  await db.run(`
     INSERT INTO users (company_id, name, email, password_hash, role, title)
     VALUES (?, ?, ?, ?, ?, ?)
-  `).run(req.user.company_id, name, email, hash, role, title);
+  `, [req.user.company_id, name, email, hash, role, title]);
   res.status(201).json({ ok: true });
 });
 
-router.post('/team/password', signedIn, adminOnly, function (req, res) {
+router.post('/team/password', signedIn, adminOnly, async function (req, res) {
   const email = clean(req.body.email).toLowerCase();
   const password = clean(req.body.password);
 
-  const person = db.prepare(`
+  const person = await db.get(`
     SELECT id FROM users
     WHERE email = ? AND company_id = ?
-  `).get(email, req.user.company_id);
+  `, [email, req.user.company_id]);
 
   if (!person) {
     res.status(404).json({ error: 'This person is not in your company.' });
@@ -222,11 +251,11 @@ router.post('/team/password', signedIn, adminOnly, function (req, res) {
   }
 
   const hash = bcrypt.hashSync(password, 10);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, person.id);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, person.id]);
   res.json({ ok: true });
 });
 
-router.post('/me/password', signedIn, function (req, res) {
+router.post('/me/password', signedIn, async function (req, res) {
   const currentPassword = clean(req.body.currentPassword);
   const newPassword = clean(req.body.newPassword);
 
@@ -240,18 +269,18 @@ router.post('/me/password', signedIn, function (req, res) {
   }
 
   const hash = bcrypt.hashSync(newPassword, 10);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, req.user.id);
+  await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
   res.json({ ok: true });
 });
 
-router.post('/team/role', signedIn, adminOnly, function (req, res) {
+router.post('/team/role', signedIn, adminOnly, async function (req, res) {
   const email = clean(req.body.email).toLowerCase();
   const role = clean(req.body.role);
 
-  const person = db.prepare(`
+  const person = await db.get(`
     SELECT * FROM users
     WHERE email = ? AND company_id = ?
-  `).get(email, req.user.company_id);
+  `, [email, req.user.company_id]);
 
   if (!person) {
     res.status(404).json({ error: 'This person is not in your company.' });
@@ -278,29 +307,29 @@ router.post('/team/role', signedIn, adminOnly, function (req, res) {
     }
   }
 
-  db.prepare(`
+  await db.run(`
     UPDATE users
     SET role = ?, title = ?
     WHERE id = ?
-  `).run(role, title, person.id);
+  `, [role, title, person.id]);
 
   if (role !== 'manager') {
-    db.prepare('UPDATE users SET manager_id = NULL WHERE manager_id = ?').run(person.id);
+    await db.run('UPDATE users SET manager_id = NULL WHERE manager_id = ?', [person.id]);
   }
   if (role !== 'employee') {
-    db.prepare('UPDATE users SET manager_id = NULL WHERE id = ?').run(person.id);
+    await db.run('UPDATE users SET manager_id = NULL WHERE id = ?', [person.id]);
   }
   res.json({ ok: true });
 });
 
-router.post('/team/manager', signedIn, adminOnly, function (req, res) {
+router.post('/team/manager', signedIn, adminOnly, async function (req, res) {
   const email = clean(req.body.email).toLowerCase();
   const managerEmail = clean(req.body.managerEmail).toLowerCase();
 
-  const person = db.prepare(`
+  const person = await db.get(`
     SELECT * FROM users
     WHERE email = ? AND company_id = ?
-  `).get(email, req.user.company_id);
+  `, [email, req.user.company_id]);
 
   if (!person) {
     res.status(404).json({ error: 'This person is not in your company.' });
@@ -313,10 +342,10 @@ router.post('/team/manager', signedIn, adminOnly, function (req, res) {
 
   let managerId = null;
   if (managerEmail !== '') {
-    const manager = db.prepare(`
+    const manager = await db.get(`
       SELECT * FROM users
       WHERE email = ? AND company_id = ?
-    `).get(managerEmail, req.user.company_id);
+    `, [managerEmail, req.user.company_id]);
     if (!manager || manager.role !== 'manager') {
       res.status(400).json({ error: 'Pick a manager from your company.' });
       return;
@@ -324,7 +353,7 @@ router.post('/team/manager', signedIn, adminOnly, function (req, res) {
     managerId = manager.id;
   }
 
-  db.prepare('UPDATE users SET manager_id = ? WHERE id = ?').run(managerId, person.id);
+  await db.run('UPDATE users SET manager_id = ? WHERE id = ?', [managerId, person.id]);
   res.json({ ok: true });
 });
 

@@ -15,12 +15,19 @@ async function registerCompany(event) {
     password: document.getElementById('password').value
   };
 
-  const response = await fetch('/api/companies', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(details)
-  });
-  const data = await response.json();
+  let response;
+  let data = {};
+  try {
+    response = await fetch('/api/companies', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(details)
+    });
+    data = await response.json();
+  } catch (error) {
+    errorBox.textContent = 'Could not reach Finpulse. Check your connection and try again.';
+    return;
+  }
 
   if (!response.ok) {
     errorBox.textContent = data.error;

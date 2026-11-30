@@ -62,34 +62,6 @@ const people = [
   }
 ];
 
-let company = db.prepare("SELECT id FROM companies WHERE name = 'Ubhar'").get();
-let companyId;
-if (company) {
-  companyId = company.id;
-} else {
-  const result = db.prepare(`
-    INSERT INTO companies (name, team_size)
-    VALUES ('Ubhar', '11-50 people')
-  `).run();
-  companyId = result.lastInsertRowid;
-}
-
-const hash = bcrypt.hashSync(PASSWORD, 10);
-let added = 0;
-
-for (let i = 0; i < people.length; i++) {
-  const person = people[i];
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(person.email);
-  if (existing) {
-    continue;
-  }
-  db.prepare(`
-    INSERT INTO users (company_id, name, email, password_hash, role, is_admin, title)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(companyId, person.name, person.email, hash, person.role, person.isAdmin, person.title);
-  added = added + 1;
-}
-
 const zoyaClaims = [
   {
     title: 'Taxi to the Andheri client office',
@@ -586,18 +558,18 @@ const teamClaims = [
   }
 ];
 
-function addClaim(userId, claim) {
-  db.prepare(`
+async function addClaim(userId, claim) {
+  await db.run(`
     INSERT INTO claims (user_id, title, category, expense_date, amount, reason, status, review_note, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(userId, claim.title, claim.category, claim.date, claim.amount, claim.reason, claim.status, claim.note, claim.date + ' 10:00:00');
+  `, [userId, claim.title, claim.category, claim.date, claim.amount, claim.reason, claim.status, claim.note, claim.date + ' 10:00:00']);
 }
 
-function claimExists(userId, claim) {
-  const existing = db.prepare(`
+async function claimExists(userId, claim) {
+  const existing = await db.get(`
     SELECT id FROM claims
     WHERE user_id = ? AND title = ? AND expense_date = ?
-  `).get(userId, claim.title, claim.date);
+  `, [userId, claim.title, claim.date]);
   if (existing) {
     return true;
   }
@@ -612,38 +584,76 @@ const teams = [
   { manager: 'arnav.kulkarni@ubhar.company', employee: 'pranjal.bora@ubhar.company' }
 ];
 
-for (let i = 0; i < teams.length; i++) {
-  const manager = db.prepare('SELECT id FROM users WHERE email = ?').get(teams[i].manager);
-  db.prepare(`
-    UPDATE users
-    SET manager_id = ?
-    WHERE email = ? AND role = 'employee' AND manager_id IS NULL
-  `).run(manager.id, teams[i].employee);
-}
+async function seed() {
+  await db.ready;
 
-const zoya = db.prepare("SELECT id FROM users WHERE email = 'zoya.mir@ubhar.company'").get();
-let zoyaAdded = 0;
-for (let i = 0; i < zoyaClaims.length; i++) {
-  if (!claimExists(zoya.id, zoyaClaims[i])) {
-    addClaim(zoya.id, zoyaClaims[i]);
-    zoyaAdded = zoyaAdded + 1;
+  let company = await db.get("SELECT id FROM companies WHERE name = 'Ubhar'");
+  let companyId;
+  if (company) {
+    companyId = company.id;
+  } else {
+    const result = await db.run(`
+      INSERT INTO companies (name, team_size)
+      VALUES ('Ubhar', '11-50 people')
+    `);
+    companyId = result.lastInsertRowid;
   }
-}
-if (zoyaAdded > 0) {
-  console.log('Added ' + zoyaAdded + ' demo claims for Zoya Mir.');
-}
 
-let teamAdded = 0;
-for (let i = 0; i < teamClaims.length; i++) {
-  const person = db.prepare('SELECT id FROM users WHERE email = ?').get(teamClaims[i].email);
-  if (!claimExists(person.id, teamClaims[i])) {
-    addClaim(person.id, teamClaims[i]);
-    teamAdded = teamAdded + 1;
+  const hash = bcrypt.hashSync(PASSWORD, 10);
+  let added = 0;
+
+  for (let i = 0; i < people.length; i++) {
+    const person = people[i];
+    const existing = await db.get('SELECT id FROM users WHERE email = ?', [person.email]);
+    if (existing) {
+      continue;
+    }
+    await db.run(`
+      INSERT INTO users (company_id, name, email, password_hash, role, is_admin, title)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `, [companyId, person.name, person.email, hash, person.role, person.isAdmin, person.title]);
+    added = added + 1;
   }
-}
-if (teamAdded > 0) {
-  console.log('Added ' + teamAdded + ' demo claims for the rest of the team.');
+
+  for (let i = 0; i < teams.length; i++) {
+    const manager = await db.get('SELECT id FROM users WHERE email = ?', [teams[i].manager]);
+    await db.run(`
+      UPDATE users
+      SET manager_id = ?
+      WHERE email = ? AND role = 'employee' AND manager_id IS NULL
+    `, [manager.id, teams[i].employee]);
+  }
+
+  const zoya = await db.get("SELECT id FROM users WHERE email = 'zoya.mir@ubhar.company'");
+  let zoyaAdded = 0;
+  for (let i = 0; i < zoyaClaims.length; i++) {
+    if (!(await claimExists(zoya.id, zoyaClaims[i]))) {
+      await addClaim(zoya.id, zoyaClaims[i]);
+      zoyaAdded = zoyaAdded + 1;
+    }
+  }
+  if (zoyaAdded > 0) {
+    console.log('Added ' + zoyaAdded + ' demo claims for Zoya Mir.');
+  }
+
+  let teamAdded = 0;
+  for (let i = 0; i < teamClaims.length; i++) {
+    const person = await db.get('SELECT id FROM users WHERE email = ?', [teamClaims[i].email]);
+    if (!(await claimExists(person.id, teamClaims[i]))) {
+      await addClaim(person.id, teamClaims[i]);
+      teamAdded = teamAdded + 1;
+    }
+  }
+  if (teamAdded > 0) {
+    console.log('Added ' + teamAdded + ' demo claims for the rest of the team.');
+  }
+
+  console.log('Added ' + added + ' demo account(s) to Ubhar. Password for all: ' + PASSWORD);
+  console.log('Sign in at http://localhost:3000/sign-in');
 }
 
-console.log('Added ' + added + ' demo account(s) to Ubhar. Password for all: ' + PASSWORD);
-console.log('Sign in at http://localhost:3000/sign-in');
+if (require.main === module) {
+  seed();
+}
+
+module.exports = seed;

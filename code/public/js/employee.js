@@ -1,5 +1,5 @@
 const RECEIPT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
-const MAX_RECEIPT_SIZE = 10 * 1024 * 1024;
+const MAX_RECEIPT_SIZE = 3 * 1024 * 1024;
 
 let allClaims = [];
 let showAll = false;
@@ -175,7 +175,7 @@ function useReceipt(file) {
     return;
   }
   if (file.size > MAX_RECEIPT_SIZE) {
-    errorBox.textContent = 'The receipt must be 10 MB or smaller.';
+    errorBox.textContent = 'The receipt must be 3 MB or smaller.';
     return;
   }
 

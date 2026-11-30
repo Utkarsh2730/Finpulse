@@ -17,7 +17,7 @@ const CATEGORIES = [
 ];
 
 const RECEIPT_TYPES = ['data:application/pdf', 'data:image/png', 'data:image/jpeg'];
-const MAX_RECEIPT_LENGTH = 14 * 1024 * 1024;
+const MAX_RECEIPT_LENGTH = 4 * 1024 * 1024 + 100;
 
 function clean(value) {
   if (value === undefined || value === null) {
@@ -84,7 +84,7 @@ function checkClaim(claim) {
     return 'Enter an expense title.';
   }
   if (!receiptIsValid(claim.receipt)) {
-    return 'The receipt must be a PDF, PNG or JPG of up to 10 MB.';
+    return 'The receipt must be a PDF, PNG or JPG of up to 3 MB.';
   }
   if (claim.status === 'draft') {
     return '';
@@ -104,12 +104,12 @@ function checkClaim(claim) {
   return '';
 }
 
-router.get('/claims', signedIn, function (req, res) {
-  const claims = db.prepare(`
+router.get('/claims', signedIn, async function (req, res) {
+  const claims = await db.all(`
     SELECT * FROM claims
     WHERE user_id = ?
     ORDER BY created_at DESC, id DESC
-  `).all(req.user.id);
+  `, [req.user.id]);
 
   const list = [];
   for (let i = 0; i < claims.length; i++) {
@@ -118,7 +118,7 @@ router.get('/claims', signedIn, function (req, res) {
   res.json(list);
 });
 
-router.post('/claims', signedIn, function (req, res) {
+router.post('/claims', signedIn, async function (req, res) {
   const claim = readClaim(req.body);
   const problem = checkClaim(claim);
   if (problem) {
@@ -131,16 +131,16 @@ router.post('/claims', signedIn, function (req, res) {
     amount = 0;
   }
 
-  const result = db.prepare(`
+  const result = await db.run(`
     INSERT INTO claims (user_id, title, category, expense_date, amount, reason, receipt_name, receipt_data, status)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(req.user.id, claim.title, claim.category, claim.date, amount, claim.reason, claim.receiptName, claim.receipt, claim.status);
+  `, [req.user.id, claim.title, claim.category, claim.date, amount, claim.reason, claim.receiptName, claim.receipt, claim.status]);
 
   res.status(201).json({ id: result.lastInsertRowid });
 });
 
-router.post('/claims/:id', signedIn, function (req, res) {
-  const saved = db.prepare('SELECT * FROM claims WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+router.post('/claims/:id', signedIn, async function (req, res) {
+  const saved = await db.get('SELECT * FROM claims WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]);
   if (!saved) {
     res.status(404).json({ error: 'This claim was not found.' });
     return;
@@ -169,11 +169,11 @@ router.post('/claims/:id', signedIn, function (req, res) {
     receipt = saved.receipt_data;
   }
 
-  db.prepare(`
+  await db.run(`
     UPDATE claims
     SET title = ?, category = ?, expense_date = ?, amount = ?, reason = ?, receipt_name = ?, receipt_data = ?, status = ?
     WHERE id = ?
-  `).run(claim.title, claim.category, claim.date, amount, claim.reason, receiptName, receipt, claim.status, saved.id);
+  `, [claim.title, claim.category, claim.date, amount, claim.reason, receiptName, receipt, claim.status, saved.id]);
 
   res.json({ id: saved.id });
 });
