@@ -11,7 +11,7 @@ const PORT = 3000;
 app.use(express.json({ limit: '15mb' }));
 
 app.use(session({
-  secret: 'finpulse-session-secret',
+  secret: process.env.SESSION_SECRET || 'finpulse-session-secret',
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -32,6 +32,10 @@ app.use(function (err, req, res, next) {
   res.status(500).json({ error: 'Something went wrong on the server. Try again.' });
 });
 
-app.listen(PORT, function () {
-  console.log('Finpulse is running at http://localhost:' + PORT);
-});
+if (require.main === module) {
+  app.listen(PORT, function () {
+    console.log('Finpulse is running at http://localhost:' + PORT);
+  });
+}
+
+module.exports = app;

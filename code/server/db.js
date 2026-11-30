@@ -2,7 +2,7 @@ const sqlite = require('node:sqlite');
 const fs = require('fs');
 const path = require('path');
 
-const dataFolder = path.join(__dirname, '..', '..', 'data');
+const dataFolder = process.env.VERCEL ? '/tmp' : path.join(__dirname, '..', '..', 'data');
 fs.mkdirSync(dataFolder, { recursive: true });
 
 const db = new sqlite.DatabaseSync(path.join(dataFolder, 'finpulse.db'));
