@@ -49,11 +49,11 @@ function userInfo(user) {
 }
 
 function signedIn(req, res, next) {
-  if (!req.session.userId) {
+  if (!req.session.email) {
     res.status(401).json({ error: 'Please sign in.' });
     return;
   }
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.session.userId);
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(req.session.email);
   if (!user) {
     res.status(401).json({ error: 'Please sign in.' });
     return;
@@ -110,7 +110,7 @@ router.post('/companies', function (req, res) {
   `).run(newCompany.lastInsertRowid, name, email, hash);
 
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(newUser.lastInsertRowid);
-  req.session.userId = user.id;
+  req.session.email = user.email;
   res.status(201).json(userInfo(user));
 });
 
@@ -124,17 +124,16 @@ router.post('/signin', function (req, res) {
     return;
   }
 
-  req.session.userId = user.id;
+  req.session.email = user.email;
   if (req.body.remember) {
-    req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000;
+    req.sessionOptions.maxAge = 30 * 24 * 60 * 60 * 1000;
   }
   res.json(userInfo(user));
 });
 
 router.post('/signout', function (req, res) {
-  req.session.destroy(function () {
-    res.json({ ok: true });
-  });
+  req.session = null;
+  res.json({ ok: true });
 });
 
 router.get('/me', signedIn, function (req, res) {

@@ -1,5 +1,5 @@
 const express = require('express');
-const session = require('express-session');
+const session = require('cookie-session');
 const path = require('path');
 const auth = require('./auth.js');
 const claimsRouter = require('./claims.js');
@@ -11,14 +11,11 @@ const PORT = 3000;
 app.use(express.json({ limit: '15mb' }));
 
 app.use(session({
+  name: 'finpulse.sid',
   secret: process.env.SESSION_SECRET || 'finpulse-session-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    httpOnly: true,
-    sameSite: 'lax',
-    maxAge: 8 * 60 * 60 * 1000
-  }
+  httpOnly: true,
+  sameSite: 'lax',
+  maxAge: 8 * 60 * 60 * 1000
 }));
 
 app.use('/api', auth.router);
