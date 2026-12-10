@@ -137,7 +137,7 @@ async function findToken(token) {
   return saved;
 }
 
-async function tooManyTries(key) {
+async function addTry(key, windowMs) {
   const now = Date.now();
   const entry = await db.get(`
     INSERT INTO wrong_tries (try_key, count, first_try)
@@ -146,8 +146,20 @@ async function tooManyTries(key) {
       count = CASE WHEN wrong_tries.first_try < ? THEN 1 ELSE wrong_tries.count + 1 END,
       first_try = CASE WHEN wrong_tries.first_try < ? THEN ? ELSE wrong_tries.first_try END
     RETURNING count
-  `, [key, now, now - WAIT_TIME, now - WAIT_TIME, now]);
-  return Number(entry.count) > MAX_WRONG_TRIES;
+  `, [key, now, now - windowMs, now - windowMs, now]);
+  return Number(entry.count);
+}
+
+async function triesSoFar(key, windowMs) {
+  const entry = await db.get('SELECT count, first_try FROM wrong_tries WHERE try_key = ?', [key]);
+  if (!entry || Number(entry.first_try) < Date.now() - windowMs) {
+    return 0;
+  }
+  return Number(entry.count);
+}
+
+async function tooManyTries(key) {
+  return (await addTry(key, WAIT_TIME)) > MAX_WRONG_TRIES;
 }
 
 async function clearTries(key) {
@@ -236,6 +248,8 @@ module.exports = {
   addEvent: addEvent,
   logActivity: logActivity,
   sendEmail: sendEmail,
+  addTry: addTry,
+  triesSoFar: triesSoFar,
   emailReady: emailReady,
   makeToken: makeToken,
   findToken: findToken,

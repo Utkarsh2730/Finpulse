@@ -57,7 +57,17 @@ app.use(session({
   maxAge: 8 * 60 * 60 * 1000
 }));
 
+function fromThisServer(req) {
+  const address = req.socket.remoteAddress || '';
+  const local = address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
+  return local && !req.headers['x-forwarded-for'];
+}
+
 app.get('/api/health', async function (req, res) {
+  if (!fromThisServer(req)) {
+    res.json({ ok: true });
+    return;
+  }
   const companies = await db.get('SELECT COUNT(*) AS total FROM companies');
   res.json({ ok: true, database: db.kind, companies: companies.total });
 });
@@ -68,6 +78,14 @@ app.use('/api', reviewRouter);
 app.use('/api', companyRouter);
 app.use(express.static(path.join(__dirname, '..', 'public', 'html'), { extensions: ['html'] }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
+
+app.use(function (req, res) {
+  if (req.path.startsWith('/api/')) {
+    res.status(404).json({ error: 'Not found.' });
+    return;
+  }
+  res.status(404).sendFile(path.join(__dirname, '..', 'public', 'html', 'not-found.html'));
+});
 
 app.use(function (err, req, res, next) {
   if (err.type === 'entity.too.large') {
