@@ -14,24 +14,30 @@ function barLabel(amount) {
   return '₹' + Math.round(amount);
 }
 
-function fillCompanyYears() {
+async function fillCompanyYears() {
   const select = document.getElementById('year');
-  const thisYear = new Date().getFullYear();
-  let oldest = thisYear;
-
-  for (let i = 0; i < companyClaims.length; i++) {
-    const year = Number(companyClaims[i].date.slice(0, 4));
-    if (year > 2000 && year < oldest) {
-      oldest = year;
-    }
+  let years;
+  try {
+    years = await getData('/review/years');
+  } catch (error) {
+    years = [String(new Date().getFullYear())];
   }
-
-  for (let year = thisYear; year >= oldest; year--) {
+  for (let i = 0; i < years.length; i++) {
     const option = document.createElement('option');
-    option.value = String(year);
-    option.textContent = String(year);
+    option.value = years[i];
+    option.textContent = years[i];
     select.appendChild(option);
   }
+}
+
+async function loadCompanyYear() {
+  try {
+    companyClaims = await getData('/review/claims?year=' + document.getElementById('year').value);
+  } catch (error) {
+    loadFailed(error);
+    return;
+  }
+  showCompanyReport();
 }
 
 function companyClaimsForYear() {
@@ -355,13 +361,13 @@ function downloadMonthCsv() {
 }
 
 async function startCompanyReports() {
-  companyClaims = await getData('/review/claims');
-  fillCompanyYears();
-  showCompanyReport();
-  document.getElementById('year').addEventListener('change', showCompanyReport);
+  await fillCompanyYears();
+  await loadCompanyYear();
+  document.getElementById('year').addEventListener('change', loadCompanyYear);
   document.getElementById('measure').addEventListener('change', showCompanyReport);
   document.getElementById('chartPerson').addEventListener('change', function () {
     showCompanyChart(companyClaimsForYear());
   });
   document.getElementById('download').addEventListener('click', downloadMonthCsv);
+  onLiveChange(loadCompanyYear);
 }

@@ -11,31 +11,99 @@ async function readReply(response) {
     }
   }
   if (!response.ok) {
-    throw new Error(data.error || 'Something went wrong. Try again.');
+    const error = new Error(data.error || 'Something went wrong. Try again.');
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   return data;
 }
 
+const OFFLINE_TEXT = 'Could not reach Finpulse. Check your connection and try again.';
+
 async function getData(address) {
-  const response = await fetch('/api' + address);
+  let response;
+  try {
+    response = await fetch('/api' + address);
+  } catch (error) {
+    throw new Error(OFFLINE_TEXT);
+  }
   return readReply(response);
 }
 
+function loadFailed(error) {
+  console.error(error);
+  if (error.status === 401) {
+    localStorage.removeItem('finpulse.profile');
+    window.location.href = 'sign-in.html';
+    return;
+  }
+  let text = error.message || 'Something went wrong. Try again.';
+  if (!navigator.onLine) {
+    text = 'You are offline. Finpulse will catch up when you are back online.';
+  }
+  if (typeof showToast === 'function') {
+    showToast(text);
+  }
+}
+
+window.addEventListener('unhandledrejection', function (event) {
+  event.preventDefault();
+  loadFailed(event.reason || new Error('Something went wrong. Try again.'));
+});
+
 async function sendData(address, body) {
-  const response = await fetch('/api' + address, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(body)
-  });
+  let response;
+  try {
+    response = await fetch('/api' + address, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (error) {
+    throw new Error(OFFLINE_TEXT);
+  }
   return readReply(response);
+}
+
+function setBusy(buttons, busy) {
+  for (let i = 0; i < buttons.length; i++) {
+    if (buttons[i]) {
+      buttons[i].disabled = busy;
+    }
+  }
 }
 
 async function signOut() {
-  await sendData('/signout', {});
+  try {
+    await sendData('/signout', {});
+  } catch (error) {
+    console.error(error);
+  }
   localStorage.removeItem('finpulse.profile');
   window.location.href = 'sign-in.html';
+}
+
+let toastTimer = null;
+
+function showToast(text) {
+  let toast = document.getElementById('toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.className = 'toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+  }
+  toast.textContent = text;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    toast.classList.remove('show');
+  }, 3500);
 }
 
 function setText(id, text) {
@@ -93,6 +161,22 @@ async function startPortal() {
   if (page === 'company-reports') {
     startCompanyReports();
   }
+  if (page === 'account') {
+    startAccount(me);
+  }
+  if (page === 'admin') {
+    startAdmin(me);
+  }
+
+  const roleLinks = document.querySelectorAll('[data-roles]');
+  for (let i = 0; i < roleLinks.length; i++) {
+    roleLinks[i].hidden = !roleLinks[i].dataset.roles.split(' ').includes(me.role);
+  }
+  const approvalsFoot = document.getElementById('approvalsFoot');
+  if (approvalsFoot && me.role === 'employee') {
+    approvalsFoot.href = 'employee.html';
+    approvalsFoot.textContent = 'See your claims';
+  }
 
   const teamNav = document.getElementById('teamNav');
   if (teamNav && me.isAdmin) {
@@ -112,8 +196,145 @@ async function startPortal() {
   }
 
   const reportsNav = document.getElementById('reportsNav');
-  if (reportsNav && me.role === 'finance') {
+  if (reportsNav && (me.role === 'finance' || me.role === 'admin')) {
     reportsNav.hidden = false;
+  }
+
+  if (me.role === 'admin') {
+    showAdminLinks();
+  }
+  if (me.role !== 'employee') {
+    addExpenseLinks(me, ['expenses', 'overview', 'reports'].includes(page));
+  }
+  addTabBar();
+  startLiveUpdates();
+}
+
+const MORE_ICON = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+
+function tabFor(link) {
+  const tab = document.createElement('a');
+  tab.className = 'tab';
+  if (link.classList.contains('active')) {
+    tab.className = 'tab active';
+    tab.setAttribute('aria-current', 'page');
+  }
+  tab.href = link.getAttribute('href');
+  const icon = link.querySelector('svg');
+  if (icon) {
+    tab.appendChild(icon.cloneNode(true));
+  }
+  const label = document.createElement('span');
+  let text = link.dataset.tab || link.textContent.trim();
+  if (text === 'My expenses') {
+    text = 'Expenses';
+  }
+  label.textContent = text;
+  tab.appendChild(label);
+  return tab;
+}
+
+function addTabBar() {
+  if (document.querySelector('.tab-bar')) {
+    return;
+  }
+  const links = document.querySelectorAll('.sidebar nav.nav a');
+  const shown = [];
+  for (let i = 0; i < links.length; i++) {
+    if (!links[i].hidden && shown.length < 4) {
+      shown.push(links[i]);
+    }
+  }
+  if (shown.length === 0) {
+    return;
+  }
+
+  const bar = document.createElement('nav');
+  bar.className = 'tab-bar';
+  bar.setAttribute('aria-label', 'Main');
+  for (let i = 0; i < shown.length; i++) {
+    bar.appendChild(tabFor(shown[i]));
+  }
+
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'tab';
+  more.innerHTML = MORE_ICON;
+  const moreLabel = document.createElement('span');
+  moreLabel.textContent = 'More';
+  more.appendChild(moreLabel);
+  more.addEventListener('click', function (event) {
+    event.stopPropagation();
+    document.body.classList.toggle('menu-open');
+  });
+  bar.appendChild(more);
+
+  bar.style.gridTemplateColumns = 'repeat(' + (shown.length + 1) + ', 1fr)';
+  document.body.appendChild(bar);
+  document.body.classList.add('has-tabs');
+}
+
+const EXPENSES_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/><path d="M7 6V4h10v2"/></svg>';
+const BACK_ICON = '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+
+function navLink(href, icon, text) {
+  const link = document.createElement('a');
+  link.className = 'nav-item';
+  link.href = href;
+  link.innerHTML = icon;
+  link.appendChild(document.createTextNode(' ' + text));
+  return link;
+}
+
+function addExpenseLinks(me, onExpensePage) {
+  const nav = document.querySelector('.sidebar .nav');
+  if (!nav) {
+    return;
+  }
+  if (!onExpensePage) {
+    nav.appendChild(navLink('employee.html', EXPENSES_ICON, 'My expenses'));
+    return;
+  }
+
+  let home = me.role + '.html';
+  let homeName = 'Back to approvals';
+  if (me.role === 'admin') {
+    homeName = 'Back to admin';
+  }
+  const heading = document.createElement('p');
+  heading.className = 'nav-heading';
+  heading.textContent = 'Your portal';
+  const homeNav = document.createElement('nav');
+  homeNav.className = 'nav';
+  const homeLink = navLink(home, BACK_ICON, homeName);
+  homeLink.dataset.tab = 'Approvals';
+  if (me.role === 'admin') {
+    homeLink.dataset.tab = 'Admin';
+  }
+  homeNav.appendChild(homeLink);
+  const oldHeading = nav.previousElementSibling;
+  if (oldHeading && oldHeading.classList.contains('nav-heading')) {
+    oldHeading.textContent = 'Your own expenses';
+  }
+  nav.parentNode.insertBefore(heading, oldHeading || nav);
+  nav.parentNode.insertBefore(homeNav, oldHeading || nav);
+  const chip = document.querySelector('.workspace-chip');
+  if (chip) {
+    chip.textContent = 'Your expenses';
+  }
+}
+
+function showAdminLinks() {
+  setText('workspaceChip', 'Admin workspace');
+  const approvalsNav = document.getElementById('approvalsNav');
+  if (approvalsNav) {
+    approvalsNav.href = 'admin.html';
+    approvalsNav.lastChild.textContent = ' Overview ';
+  }
+  const approvalsFoot = document.getElementById('approvalsFoot');
+  if (approvalsFoot) {
+    approvalsFoot.href = 'all-claims.html';
+    approvalsFoot.textContent = 'See all claims';
   }
 }
 
@@ -140,6 +361,9 @@ function notificationText(claim) {
   if (claim.status === 'manager_approved') {
     return claim.title + ' was approved by your manager and is with finance.';
   }
+  if (claim.status === 'approved' && claim.paidAt) {
+    return claim.title + ' was paid on ' + shortDate(claim.paidAt) + '.';
+  }
   if (claim.status === 'approved') {
     return claim.title + ' was approved.';
   }
@@ -150,6 +374,124 @@ function notificationText(claim) {
 }
 
 let notificationKeys = [];
+let notificationsLoaded = false;
+
+function tellAboutNew(claims, oldKeys) {
+  const fresh = [];
+  for (let i = 0; i < claims.length; i++) {
+    if (claims[i].status === 'draft') {
+      continue;
+    }
+    if (currentUser.role === 'employee' && claims[i].status === 'pending') {
+      continue;
+    }
+    if (!oldKeys.includes(claims[i].id + '-' + claimStatus(claims[i]))) {
+      fresh.push(claims[i]);
+    }
+  }
+  if (fresh.length === 1) {
+    showToast(notificationText(fresh[0]));
+  } else if (fresh.length > 1) {
+    showToast(notificationText(fresh[0]) + ' And ' + plural(fresh.length - 1, 'more update') + '.');
+  }
+}
+
+let liveStamp = null;
+let liveRefresh = null;
+let liveBusy = false;
+
+function onLiveChange(refresh) {
+  liveRefresh = refresh;
+}
+
+function liveKeys() {
+  const keys = [];
+  const items = document.querySelectorAll('[data-live-key]');
+  for (let i = 0; i < items.length; i++) {
+    keys.push(items[i].dataset.liveKey);
+  }
+  return keys;
+}
+
+function firstVisibleItem() {
+  const items = document.querySelectorAll('[data-live-key]');
+  for (let i = 0; i < items.length; i++) {
+    const box = items[i].getBoundingClientRect();
+    if (box.height > 0 && box.top >= 60) {
+      return { key: items[i].dataset.liveKey, top: box.top };
+    }
+  }
+  return null;
+}
+
+function markFresh(oldKeys) {
+  const items = document.querySelectorAll('[data-live-key]');
+  for (let i = 0; i < items.length; i++) {
+    if (!oldKeys.includes(items[i].dataset.liveKey)) {
+      items[i].classList.add('fresh');
+    }
+  }
+}
+
+function keepPlace(anchor) {
+  if (!anchor || window.scrollY < 10) {
+    return;
+  }
+  const items = document.querySelectorAll('[data-live-key]');
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].dataset.liveKey === anchor.key) {
+      window.scrollBy(0, items[i].getBoundingClientRect().top - anchor.top);
+      return;
+    }
+  }
+}
+
+async function checkForChanges() {
+  if (document.hidden || liveBusy || !currentUser) {
+    return;
+  }
+  liveBusy = true;
+  try {
+    const data = await getData('/changes');
+    if (data.role !== currentUser.role) {
+      window.location.href = data.role + '.html';
+      return;
+    }
+    if (data.isAdmin !== currentUser.isAdmin) {
+      window.location.reload();
+      return;
+    }
+    if (liveStamp !== null && data.stamp !== liveStamp) {
+      const oldKeys = liveKeys();
+      const anchor = firstVisibleItem();
+      if (document.getElementById('bell')) {
+        await loadNotifications(true);
+      }
+      if (liveRefresh) {
+        await liveRefresh();
+      }
+      markFresh(oldKeys);
+      keepPlace(anchor);
+    }
+    liveStamp = data.stamp;
+  } catch (error) {
+    liveBusy = false;
+    if (error.status === 401) {
+      localStorage.removeItem('finpulse.profile');
+      window.location.href = 'sign-in.html';
+    }
+    return;
+  }
+  liveBusy = false;
+}
+
+function startLiveUpdates() {
+  checkForChanges();
+  setInterval(checkForChanges, 20000);
+  document.addEventListener('visibilitychange', checkForChanges);
+  window.addEventListener('focus', checkForChanges);
+  window.addEventListener('online', checkForChanges);
+}
 
 function seenStorageKey() {
   return 'finpulse.seen.' + currentUser.email;
@@ -168,22 +510,36 @@ function markAllSeen() {
   document.getElementById('bellCount').hidden = true;
 }
 
-async function loadNotifications() {
+async function loadNotifications(fromLive) {
+  const oldKeys = notificationKeys;
+  const hadKeys = notificationsLoaded;
   let claims = [];
   let waitingStatus = 'pending';
   const role = currentUser.role;
   if (role === 'finance') {
     waitingStatus = 'manager_approved';
   }
-  if (role === 'employee') {
-    claims = await getData('/claims');
-  } else {
-    const teamList = await getData('/review/claims');
-    for (let i = 0; i < teamList.length; i++) {
-      if (teamList[i].status === waitingStatus) {
-        claims.push(teamList[i]);
+  try {
+    if (role === 'employee') {
+      claims = await getData('/claims');
+    } else if (role === 'admin') {
+      const openList = await getData('/review/claims?open=1');
+      for (let i = 0; i < openList.length; i++) {
+        if (openList[i].status === 'pending' || openList[i].status === 'manager_approved') {
+          claims.push(openList[i]);
+        }
+      }
+    } else {
+      const teamList = await getData('/review/claims?open=1');
+      for (let i = 0; i < teamList.length; i++) {
+        if (teamList[i].status === waitingStatus) {
+          claims.push(teamList[i]);
+        }
       }
     }
+  } catch (error) {
+    console.error(error);
+    return;
   }
   const list = document.getElementById('notificationList');
   list.innerHTML = '';
@@ -198,11 +554,11 @@ async function loadNotifications() {
     if (claim.status === 'draft') {
       continue;
     }
-    if (claim.status === waitingStatus || (role === 'employee' && claim.status === 'manager_approved')) {
+    if (claim.status === waitingStatus || (role !== 'manager' && role !== 'finance' && claim.status === 'manager_approved')) {
       waiting = waiting + 1;
     }
 
-    const key = claim.id + '-' + claim.status;
+    const key = claim.id + '-' + claimStatus(claim);
     notificationKeys.push(key);
     const isNew = !seen.includes(key);
     if (isNew) {
@@ -238,6 +594,11 @@ async function loadNotifications() {
     empty.className = 'empty';
     empty.textContent = 'You have no notifications.';
     list.appendChild(empty);
+  }
+
+  notificationsLoaded = true;
+  if (fromLive === true && hadKeys) {
+    tellAboutNew(claims, oldKeys);
   }
 
   const count = document.getElementById('bellCount');

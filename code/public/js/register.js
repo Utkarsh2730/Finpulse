@@ -35,7 +35,7 @@ async function registerCompany(event) {
   }
 
   localStorage.setItem('finpulse.profile', JSON.stringify(data));
-  window.location.href = 'manager.html?new=1';
+  window.location.href = 'admin.html';
 }
 
 function showPreview() {

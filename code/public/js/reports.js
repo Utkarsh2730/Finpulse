@@ -2,6 +2,8 @@ let reportClaims = [];
 
 function fillYears() {
   const select = document.getElementById('year');
+  const picked = select.value;
+  select.innerHTML = '';
   const thisYear = new Date().getFullYear();
   let oldest = thisYear;
 
@@ -17,6 +19,9 @@ function fillYears() {
     option.value = String(year);
     option.textContent = String(year);
     select.appendChild(option);
+  }
+  if (picked && select.querySelector('option[value="' + picked + '"]')) {
+    select.value = picked;
   }
 }
 
@@ -174,7 +179,7 @@ function filteredClaims(claims) {
   }
   const list = [];
   for (let i = 0; i < claims.length; i++) {
-    if (claims[i].status === status) {
+    if (claims[i].status === status || claimStatus(claims[i]) === status) {
       list.push(claims[i]);
     }
   }
@@ -212,11 +217,12 @@ function showTable(claims) {
   for (let i = 0; i < claims.length; i++) {
     const claim = claims[i];
     const row = document.createElement('tr');
+    row.dataset.liveKey = 'row-' + claim.id + '-' + claimStatus(claim);
     addCell(row, claim.code, 'muted');
     addCell(row, claim.title, '');
     addCell(row, claim.category || '-', '');
     addCell(row, shortDate(claim.date), '');
-    addCell(row, makeBadge(claim.status), '');
+    addCell(row, claimBadge(claim), '');
     addCell(row, money(claim.amount), 'right');
     rows.appendChild(row);
   }
@@ -242,7 +248,7 @@ function downloadCsv() {
 
   for (let i = 0; i < claims.length; i++) {
     const claim = claims[i];
-    const values = [claim.code, claim.title, claim.category, claim.date, statusName(claim.status), claim.amount.toFixed(2)];
+    const values = [claim.code, claim.title, claim.category, claim.date, statusName(claimStatus(claim)), claim.amount.toFixed(2)];
     const cells = [];
     for (let j = 0; j < values.length; j++) {
       cells.push(csvValue(values[j]));
@@ -259,10 +265,24 @@ function downloadCsv() {
 }
 
 async function startReports() {
-  reportClaims = await getData('/claims');
+  try {
+    reportClaims = await getData('/claims');
+  } catch (error) {
+    loadFailed(error);
+  }
   fillYears();
   showReport();
   document.getElementById('year').addEventListener('change', showReport);
   document.getElementById('statusFilter').addEventListener('change', showReport);
   document.getElementById('download').addEventListener('click', downloadCsv);
+  onLiveChange(async function () {
+    try {
+      reportClaims = await getData('/claims');
+    } catch (error) {
+      loadFailed(error);
+      return;
+    }
+    fillYears();
+    showReport();
+  });
 }

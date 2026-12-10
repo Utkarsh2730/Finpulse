@@ -2,21 +2,29 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=1280">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e2126">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Finpulse">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <script src="/js/theme.js"></script>
   <title>Finpulse · Expense approvals for small teams</title>
   <meta name="description" content="Employees submit expense claims with the receipt attached. Managers approve or reject with a reason.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body class="site">
   <header class="site-nav">
     <a class="logo" href="index.html">Finpulse</a>
     <nav class="links" aria-label="Page sections">
       <a href="#how">How it works</a>
-      <a href="#step-2">For employees</a>
-      <a href="#step-3">For managers</a>
+      <a href="#employees">For employees</a>
+      <a href="#managers">For managers</a>
     </nav>
     <div class="actions">
       <a class="btn primary" href="#signup">Create company account</a>
@@ -59,7 +67,7 @@
           <div class="field">
             <label for="email">Work email</label>
             <input id="email" name="email" type="email" autocomplete="email" placeholder="you@fin.company" required>
-            <span class="hint">This becomes your admin login.</span>
+            <span class="hint">You become the company admin. You can make someone else admin later.</span>
           </div>
           <div class="field">
             <label for="password">Password</label>
@@ -69,13 +77,16 @@
         </div>
         <div class="form-stack" style="gap:14px">
           <button class="btn primary block" type="submit">Create company account</button>
-          <p class="fine">By creating an account you agree to the Terms and Privacy Policy.</p>
+          <p class="fine">By creating an account you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
         </div>
       </form>
     </section>
 
     <section class="preview" id="preview" aria-label="Product preview" hidden>
-      <img src="../assets/manager-portal.png" width="1440" height="1040" alt="The Finpulse manager portal, showing the approval queue next to the details of a selected claim.">
+      <picture>
+        <source type="image/avif" srcset="../assets/manager-portal.avif 1440w, ../assets/manager-portal-2880.avif 2880w" sizes="(max-width: 1023px) calc(100vw - 40px), min(1280px, calc(100vw - 160px))">
+        <img src="../assets/manager-portal.png" srcset="../assets/manager-portal.png 1440w, ../assets/manager-portal-2880.png 2880w" sizes="(max-width: 1023px) calc(100vw - 40px), min(1280px, calc(100vw - 160px))" width="1440" height="1258" decoding="async" alt="The Finpulse manager portal, showing the approval queue next to the details of a selected claim.">
+      </picture>
       <p>The manager portal: pending claims on the left, the receipt and decision on the right.</p>
     </section>
 
@@ -88,7 +99,7 @@
         <div class="step">
           <span class="n">Step 1</span>
           <h3>Add your team</h3>
-          <p>Add your managers and employees. Each person signs in and sees the portal for their role.</p>
+          <p>Add your finance manager, managers and employees. Each person signs in and sees the portal for their role, and you see everything.</p>
         </div>
         <div class="step" id="step-2">
           <span class="n">Step 2</span>
@@ -101,6 +112,50 @@
           <p>Managers check the receipt and decide. The reason is saved with the claim, so the employee knows why.</p>
         </div>
       </div>
+    </section>
+
+    <section class="feature" id="employees">
+      <div class="feature-text">
+        <p class="eyebrow">For employees</p>
+        <h2>Send a claim in under a minute.</h2>
+        <p class="sub">From your phone or laptop, with the receipt attached. No forms to print and no chasing anyone on chat.</p>
+        <ul class="feature-list">
+          <li><strong>Snap the receipt.</strong> Take a photo with your phone, or attach a PDF, PNG or JPG.</li>
+          <li><strong>Let Finpulse fill it in.</strong> Fill from receipt reads the amount, date and GST from the photo for you.</li>
+          <li><strong>Any currency, any trip.</strong> Spending abroad is changed to rupees at that day's rate, and mileage is worked out from the kilometres.</li>
+          <li><strong>Always know where it stands.</strong> See who approved it, read any note, and see the day it was paid. Pages update by themselves.</li>
+          <li><strong>Fix mistakes yourself.</strong> Save a draft to finish later, or withdraw a claim to edit it before a manager looks.</li>
+        </ul>
+      </div>
+      <figure class="feature-shot">
+        <picture>
+          <source type="image/avif" srcset="../assets/phone-employee.avif 1170w" sizes="(max-width: 1023px) min(320px, 80vw), 320px">
+          <img src="../assets/phone-employee-585.png" srcset="../assets/phone-employee-585.png 585w, ../assets/phone-employee.png 1170w" sizes="(max-width: 1023px) min(320px, 80vw), 320px" width="390" height="844" decoding="async" alt="Finpulse on a phone: the new expense claim form with the receipt upload, Take a photo button and Submit claim.">
+        </picture>
+      </figure>
+    </section>
+
+    <section class="feature flip" id="managers">
+      <div class="feature-text">
+        <p class="eyebrow">For managers and finance</p>
+        <h2>Decide quickly, with everything on one screen.</h2>
+        <p class="sub">Managers give the first approval. Finance gives the final one and marks claims as paid.</p>
+        <ul class="feature-list">
+          <li><strong>Oldest first, with flags.</strong> Possible duplicates and claims above your company's limits are flagged, so you know what to check.</li>
+          <li><strong>Approve or reject with a note.</strong> The note is saved with the claim, so the employee knows why.</li>
+          <li><strong>Clear the queue fast.</strong> Approve several claims at once, and get new ones as they arrive, without refreshing.</li>
+          <li><strong>Away from work?</strong> Hand your approvals to another manager until you are back.</li>
+          <li><strong>Stay on budget.</strong> See this month's approved spend against your team's budget.</li>
+          <li><strong>Pay and export.</strong> Finance marks claims as paid and downloads them for Excel, Tally or Zoho Books.</li>
+          <li><strong>Admins see it all.</strong> One overview of every claim, team and change in the company.</li>
+        </ul>
+      </div>
+      <figure class="feature-shot">
+        <picture>
+          <source type="image/avif" srcset="../assets/phone-manager.avif 1170w" sizes="(max-width: 1023px) min(320px, 80vw), 320px">
+          <img src="../assets/phone-manager-585.png" srcset="../assets/phone-manager-585.png 585w, ../assets/phone-manager.png 1170w" sizes="(max-width: 1023px) min(320px, 80vw), 320px" width="390" height="844" decoding="async" alt="Finpulse on a phone: a claim open for review, with the amount, category, reason and the Reject and Approve buttons.">
+        </picture>
+      </figure>
     </section>
 
     <section class="cta">
@@ -116,12 +171,13 @@
 
   <footer class="site-foot">
     <span>© 2026 Finpulse</span>
-    <nav aria-label="Legal">
-      <span>Privacy</span>
-      <span>Terms</span>
-      <span>Help</span>
+    <nav aria-label="About Finpulse">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="help.html">Help</a>
     </nav>
   </footer>
   <script src="../js/register.js"></script>
+  <script src="/js/app.js"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 function overviewItem(claim, withAction) {
   const item = document.createElement('li');
+  item.dataset.liveKey = 'mine-' + claim.id + '-' + claimStatus(claim) + (withAction ? '-a' : '');
 
   const top = document.createElement('div');
   top.className = 'claim-top';
@@ -18,7 +19,7 @@ function overviewItem(claim, withAction) {
 
   item.appendChild(top);
   item.appendChild(meta);
-  item.appendChild(makeBadge(claim.status));
+  item.appendChild(claimBadge(claim));
 
   if (withAction && claim.status === 'draft') {
     const link = document.createElement('a');
@@ -58,9 +59,20 @@ async function startOverview(me) {
   const firstName = me.name.split(' ')[0];
   document.getElementById('greeting').textContent = 'Hi, ' + firstName;
 
-  const claims = await getData('/claims');
+  let claims;
+  try {
+    claims = await getData('/claims');
+  } catch (error) {
+    loadFailed(error);
+    return;
+  }
   const attentionList = document.getElementById('attentionList');
   const activityList = document.getElementById('activityList');
+  attentionList.innerHTML = '';
+  activityList.innerHTML = '';
+  onLiveChange(function () {
+    return startOverview(me);
+  });
 
   let pendingTotal = 0;
   let pendingCount = 0;

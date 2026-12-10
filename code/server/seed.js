@@ -5,10 +5,17 @@ const PASSWORD = 'finpulse123';
 
 const people = [
   {
+    name: 'Kabir Malhotra',
+    email: 'kabir.malhotra@ubhar.company',
+    role: 'admin',
+    isAdmin: 1,
+    title: 'Founder'
+  },
+  {
     name: 'Tanushree Bhowmik',
     email: 'tanushree.bhowmik@ubhar.company',
     role: 'finance',
-    isAdmin: 1,
+    isAdmin: 0,
     title: 'Finance manager'
   },
   {
@@ -558,12 +565,32 @@ const teamClaims = [
   }
 ];
 
+function paidDate(claim) {
+  if (claim.status !== 'approved' || claim.date >= '2026-11-01') {
+    return null;
+  }
+  const date = new Date(claim.date + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + 12);
+  return date.toISOString().slice(0, 10);
+}
+
 async function addClaim(userId, claim) {
   await db.run(`
-    INSERT INTO claims (user_id, title, category, expense_date, amount, reason, status, review_note, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `, [userId, claim.title, claim.category, claim.date, claim.amount, claim.reason, claim.status, claim.note, claim.date + ' 10:00:00']);
+    INSERT INTO claims (user_id, title, category, expense_date, amount, reason, status, review_note, created_at, paid_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [userId, claim.title, claim.category, claim.date, claim.amount, claim.reason, claim.status, claim.note, claim.date + ' 10:00:00', paidDate(claim)]);
 }
+
+const LIMITS = {
+  'Meals & entertainment': 2000,
+  'Local transport': 1500,
+  'Accommodation': 6000
+};
+
+const BUDGETS = [
+  { email: 'harjot.dhillon@ubhar.company', budget: 25000 },
+  { email: 'arnav.kulkarni@ubhar.company', budget: 20000 }
+];
 
 async function claimExists(userId, claim) {
   const existing = await db.get(`
@@ -648,12 +675,26 @@ async function seed() {
     console.log('Added ' + teamAdded + ' demo claims for the rest of the team.');
   }
 
+  await db.run(`
+    UPDATE companies
+    SET category_limits = ?
+    WHERE id = ? AND category_limits = '{}'
+  `, [JSON.stringify(LIMITS), companyId]);
+  for (let i = 0; i < BUDGETS.length; i++) {
+    await db.run('UPDATE users SET team_budget = ? WHERE email = ? AND team_budget IS NULL', [BUDGETS[i].budget, BUDGETS[i].email]);
+  }
+
   console.log('Added ' + added + ' demo account(s) to Ubhar. Password for all: ' + PASSWORD);
   console.log('Sign in at http://localhost:3000/sign-in');
 }
 
 if (require.main === module) {
-  seed();
+  seed().then(function () {
+    process.exit(0);
+  }).catch(function (error) {
+    console.error('The demo data could not be added: ' + (error.message || error.code || 'the database could not be reached') + '. Check the database settings in .env and try again.');
+    process.exit(1);
+  });
 }
 
 module.exports = seed;

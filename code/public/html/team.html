@@ -2,15 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=1280">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e2126">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Finpulse">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <script src="/js/theme.js"></script>
   <title>Team · Finpulse</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="../css/employee.css">
   <link rel="stylesheet" href="../css/manager.css">
+  <link rel="stylesheet" href="/css/app.css">
 </head>
-<body data-portal="manager finance" data-page="team">
+<body data-portal="manager finance admin" data-page="team">
   <aside class="sidebar">
     <div class="brand">
       <span class="logo">Finpulse</span>
@@ -54,13 +62,18 @@
           <p class="help-title">Help &amp; support</p>
           <p class="help-text" id="helpText">Need help with a claim or your account? Contact your company admin.</p>
           <div class="help-admin" id="helpAdmin" hidden>
-            <p class="help-text">You are the company admin. On the Team page you can add people, change roles and reset passwords.</p>
+            <p class="help-text">You are a company admin. On the Team page you can add people, change roles, make another admin and reset passwords.</p>
             <p class="help-text">To change your own password, use Change password next to your name. You will need your current password.</p>
             <a class="link" href="team.html">Go to Team</a>
           </div>
+          <a class="link" href="help.html">Read the help guide</a>
           <button class="btn" type="button" id="helpClose">Got it</button>
         </div>
       </div>
+      <a class="nav-item small" href="account.html" id="accountNav">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>
+        Account
+      </a>
       <button class="nav-item small" type="button" id="signOut">
         <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
         Sign out
@@ -122,7 +135,7 @@
           <div class="card details" id="details" hidden>
             <p class="details-intro" id="detailsIntro"></p>
             <pre id="detailsText"></pre>
-            <p class="claim-note">Finpulse cannot show this password again. Copy it now and send it to them.</p>
+            <p class="claim-note" id="detailsNote">Finpulse cannot show this password again. Copy it now and send it to them.</p>
             <button class="btn" type="button" id="copyDetails">Copy details</button>
           </div>
 
@@ -150,7 +163,7 @@
           <form class="card claim-form" id="addPerson" novalidate>
             <div class="card-head">
               <h2>Add a person</h2>
-              <p>They can sign in as soon as you send them their details.</p>
+              <p>Invite them by email, or set a password and send it yourself.</p>
             </div>
             <div class="field">
               <label for="personName">Full name *</label>
@@ -167,6 +180,7 @@
                   <option value="employee">Employee</option>
                   <option value="manager">Manager</option>
                   <option value="finance">Finance manager</option>
+                  <option value="admin">Admin</option>
                 </select>
               </div>
               <div class="field">
@@ -175,8 +189,9 @@
               </div>
             </div>
             <div class="field">
-              <label for="personPassword">Password *</label>
-              <input id="personPassword" type="password" autocomplete="off" placeholder="At least 8 characters">
+              <label for="personPassword">Password</label>
+              <input id="personPassword" type="password" autocomplete="off" placeholder="Leave empty to send an invite">
+              <p class="field-note">Leave it empty and Finpulse emails them a link to set their own password.</p>
             </div>
             <p class="message" id="personError" role="alert"></p>
             <div class="buttons">
@@ -185,11 +200,66 @@
           </form>
         </div>
       </div>
+
+      <div class="columns" id="adminTools" hidden>
+        <form class="card claim-form" id="rulesCard" novalidate>
+          <div class="card-head">
+            <h2>Spending rules and budgets</h2>
+            <p>Claims above a limit still go through, with a flag for the reviewer.</p>
+          </div>
+          <div class="field">
+            <label for="mileageRate">Mileage rate (₹ per km) *</label>
+            <input id="mileageRate" type="number" min="0" step="0.5" inputmode="decimal">
+          </div>
+          <p class="review-label">Limit for one claim (₹), leave empty for no limit</p>
+          <div class="limit-grid" id="limitGrid"></div>
+          <p class="review-label">Monthly budget for each manager's team (₹)</p>
+          <div class="limit-grid" id="budgetGrid"></div>
+          <p class="message" id="rulesError" role="alert"></p>
+          <p class="done" id="rulesDone" hidden>Saved. New claims follow these rules.</p>
+          <div class="buttons">
+            <button class="btn primary" type="submit">Save rules</button>
+          </div>
+        </form>
+
+        <div class="side-stack">
+          <section class="card plan-card" id="planCard" hidden>
+            <div class="recent-head">
+              <div class="card-head">
+                <h2>Free plan</h2>
+                <p id="planUsage"></p>
+              </div>
+              <span class="plan-chip">Free</span>
+            </div>
+            <div class="budget-bar" id="planBar"><span id="planFill"></span></div>
+            <p class="plan-names" id="planNames"></p>
+            <p class="plan-note" id="planNote"></p>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Activity</h2>
+              <p>Who changed what in your company.</p>
+            </div>
+            <ul class="activity-list" id="activityList"></ul>
+          </section>
+
+          <section class="card" id="emailCard" hidden>
+            <div class="card-head">
+              <h2>Emails waiting to send</h2>
+              <p>Email sending is not set up yet, so Finpulse keeps them here. Add a Resend key to send them.</p>
+            </div>
+            <ul class="activity-list" id="emailList"></ul>
+          </section>
+        </div>
+      </div>
     </main>
   </div>
 
   <script src="../js/helpers.js"></script>
+  <script src="../js/plan.js"></script>
   <script src="../js/team.js"></script>
   <script src="../js/portal.js"></script>
+  <script src="/js/app.js"></script>
 </body>
 </html>

@@ -1,15 +1,41 @@
 const express = require('express');
 const session = require('cookie-session');
+const compression = require('compression');
 const path = require('path');
 const auth = require('./auth.js');
 const claimsRouter = require('./claims.js');
 const reviewRouter = require('./review.js');
+const companyRouter = require('./company.js');
 const db = require('./db.js');
+const tools = require('./tools.js');
 
 const app = express();
+app.set('trust proxy', 1);
+app.use(compression());
+
+function sessionSecret() {
+  if (process.env.SESSION_SECRET) {
+    return process.env.SESSION_SECRET;
+  }
+  const hidden = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.TURSO_AUTH_TOKEN;
+  if (hidden) {
+    return tools.hashText('finpulse-session:' + hidden);
+  }
+  return 'finpulse-session-secret';
+}
 const PORT = 3000;
 
 app.use(express.json({ limit: '5mb' }));
+
+app.use(function (req, res, next) {
+  if (!req.body || typeof req.body !== 'object') {
+    req.body = {};
+  }
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'same-origin');
+  next();
+});
 
 app.use(async function (req, res, next) {
   await db.ready;
@@ -18,9 +44,10 @@ app.use(async function (req, res, next) {
 
 app.use(session({
   name: 'finpulse.sid',
-  secret: process.env.SESSION_SECRET || 'finpulse-session-secret',
+  secret: sessionSecret(),
   httpOnly: true,
   sameSite: 'lax',
+  secure: Boolean(process.env.VERCEL),
   maxAge: 8 * 60 * 60 * 1000
 }));
 
@@ -32,6 +59,7 @@ app.get('/api/health', async function (req, res) {
 app.use('/api', auth.router);
 app.use('/api', claimsRouter);
 app.use('/api', reviewRouter);
+app.use('/api', companyRouter);
 app.use(express.static(path.join(__dirname, '..', 'public', 'html'), { extensions: ['html'] }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
@@ -48,8 +76,20 @@ app.use(function (err, req, res, next) {
   res.status(500).json({ error: 'Something went wrong on the server. Try again.' });
 });
 
+process.on('unhandledRejection', function (error) {
+  console.error('Something failed without being caught:', error);
+});
+
 if (require.main === module) {
-  app.listen(PORT, function () {
+  app.listen(PORT, function (error) {
+    if (error && error.code === 'EADDRINUSE') {
+      console.error('Port ' + PORT + ' is already in use. Stop the other Finpulse window, or close the app using that port, then try again.');
+      process.exit(1);
+    }
+    if (error) {
+      console.error('Finpulse could not start: ' + error.message);
+      process.exit(1);
+    }
     console.log('Finpulse is running at http://localhost:' + PORT);
   });
 }
