@@ -5,8 +5,8 @@ const PASSWORD = 'finpulse123';
 
 const people = [
   {
-    name: 'Kabir Malhotra',
-    email: 'kabir.malhotra@ubhar.company',
+    name: 'Utkarsh Sonthalia',
+    email: 'utkarsh.sonthalia@ubhar.company',
     role: 'admin',
     isAdmin: 1,
     title: 'Founder'

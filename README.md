@@ -150,14 +150,14 @@ Run `npm run seed` once to add the demo company **Ubhar** and its team from the 
 
 Quickest accounts to try:
 
-- **Company admin (Admin portal):** `kabir.malhotra@ubhar.company` / `finpulse123`
+- **Company admin (Admin portal):** `utkarsh.sonthalia@ubhar.company` / `finpulse123`
 - **Finance manager:** `tanushree.bhowmik@ubhar.company` / `finpulse123`
 - **Manager:** `harjot.dhillon@ubhar.company` / `finpulse123`
 - **Employee:** `zoya.mir@ubhar.company` / `finpulse123`
 
 | Person | Email | Password | Role | Lands in |
 | --- | --- | --- | --- | --- |
-| Kabir Malhotra | kabir.malhotra@ubhar.company | finpulse123 | Company admin (Founder) | Admin portal |
+| Utkarsh Sonthalia | utkarsh.sonthalia@ubhar.company | finpulse123 | Company admin (Founder) | Admin portal |
 | Tanushree Bhowmik | tanushree.bhowmik@ubhar.company | finpulse123 | Finance manager | Finance portal |
 | Harjot Dhillon | harjot.dhillon@ubhar.company | finpulse123 | Manager of Siddhesh, Zoya and Rinchen | Manager portal |
 | Arnav Kulkarni | arnav.kulkarni@ubhar.company | finpulse123 | Manager of Lalrinpuii and Pranjal | Manager portal |
@@ -167,7 +167,7 @@ Quickest accounts to try:
 | Zoya Mir | zoya.mir@ubhar.company | finpulse123 | Employee | Employee portal |
 | Rinchen Bhutia | rinchen.bhutia@ubhar.company | finpulse123 | Employee | Employee portal |
 
-A database seeded before the Admin portal keeps Tanushree as finance manager and admin. Running the seed again adds Kabir as a second admin.
+A database seeded before the Admin portal keeps Tanushree as finance manager and admin. Running the seed again adds Utkarsh as a second admin.
 
 These passwords are for the demo only. The database stores them as bcrypt hashes, never as plain text.
 
