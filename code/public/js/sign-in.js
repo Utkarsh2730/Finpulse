@@ -26,11 +26,6 @@ function togglePassword() {
   }
 }
 
-function forgotPassword(event) {
-  event.preventDefault();
-  showInfo("Ask your company's Finpulse admin to set a new password for you.");
-}
-
 function contactSupport(event) {
   event.preventDefault();
   showInfo("Your company's Finpulse admin can check your account and reset your password.");
@@ -68,15 +63,69 @@ async function signIn(event) {
       return;
     }
 
-    localStorage.setItem('finpulse.profile', JSON.stringify(data));
-    window.location.href = data.role + '.html';
+    if (data.needsCode) {
+      signInForm.hidden = true;
+      document.getElementById('codeForm').hidden = false;
+      document.getElementById('code').focus();
+      return;
+    }
+
+    goToPortal(data);
   } catch (error) {
     showError('Could not reach Finpulse. Check your connection and try again.');
     signInButton.disabled = false;
   }
 }
 
+function goToPortal(data) {
+  localStorage.setItem('finpulse.profile', JSON.stringify(data));
+  window.location.href = data.role + '.html';
+}
+
+async function sendCode(event) {
+  event.preventDefault();
+  const codeMessage = document.getElementById('codeMessage');
+  const button = document.getElementById('codeButton');
+  const code = document.getElementById('code').value.trim();
+  codeMessage.textContent = '';
+  if (!/^\d{6}$/.test(code)) {
+    codeMessage.textContent = 'Type the 6 digits from your app.';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/signin/code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: code })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      codeMessage.textContent = data.error;
+      button.disabled = false;
+      return;
+    }
+    goToPortal(data);
+  } catch (error) {
+    codeMessage.textContent = 'Could not reach Finpulse. Check your connection and try again.';
+    button.disabled = false;
+  }
+}
+
 showButton.addEventListener('click', togglePassword);
-document.getElementById('forgot').addEventListener('click', forgotPassword);
+document.getElementById('codeForm').addEventListener('submit', sendCode);
 document.getElementById('support').addEventListener('click', contactSupport);
 signInForm.addEventListener('submit', signIn);
+
+async function skipIfSignedIn() {
+  try {
+    const response = await fetch('/api/me');
+    if (response.ok) {
+      goToPortal(await response.json());
+    }
+  } catch (error) {
+    return;
+  }
+}
+
+skipIfSignedIn();
