@@ -87,8 +87,7 @@ A company can have several managers. On the Team page the admin picks who each e
 | `DATABASE_URL` (or `POSTGRES_URL`) | Use a PostgreSQL database, for example Neon. This is the setting for the live site. |
 | `DATABASE_POOL_SIZE` | Connections each server copy keeps open to Postgres. Default 5. |
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Use a Turso database when no Postgres address is set. Without any of these, Finpulse uses `data/finpulse.db`. |
-| `SMTP_USER`, `SMTP_PASS` | Sends emails through a mail account, for example Gmail with an App Password. `SMTP_HOST` and `SMTP_PORT` default to `smtp.gmail.com` and `465`. Used before Resend when both are set. |
-| `RESEND_API_KEY` | Sends emails through Resend. Without it or the SMTP settings, emails are not sent: they are kept and shown to the admin on the Team page. |
+| `RESEND_API_KEY` | Sends emails through Resend. Without it, emails are not sent: they are kept and shown to the admin on the Team page. |
 | `EMAIL_FROM` | The sender, for example `Finpulse <hello@yourdomain.com>`. |
 | `APP_URL` | The site address used in email links, for example `https://finpulse-liart.vercel.app`. |
 | `NODE_ENV` | Set to `production` on your own server. The sign-in cookie is then sent over HTTPS only. Vercel does this by itself. |
