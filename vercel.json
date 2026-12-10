@@ -1,6 +1,13 @@
 {
   "functions": {
-    "api/index.js": { "includeFiles": "code/public/**" }
+    "api/index.js": {
+      "includeFiles": "code/public/**"
+    }
   },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/api/index.js"
+    }
+  ]
 }

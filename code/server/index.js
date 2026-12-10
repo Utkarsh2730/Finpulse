@@ -23,8 +23,13 @@ function sessionSecret() {
   }
   return 'finpulse-session-secret';
 }
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+const ON_SERVER = Boolean(process.env.VERCEL) || process.env.NODE_ENV === 'production';
 
+const CONTENT_POLICY = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src 'self' blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+app.disable('x-powered-by');
 app.use(express.json({ limit: '5mb' }));
 
 app.use(function (req, res, next) {
@@ -34,6 +39,7 @@ app.use(function (req, res, next) {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'same-origin');
+  res.set('Content-Security-Policy', CONTENT_POLICY);
   next();
 });
 
@@ -47,7 +53,7 @@ app.use(session({
   secret: sessionSecret(),
   httpOnly: true,
   sameSite: 'lax',
-  secure: Boolean(process.env.VERCEL),
+  secure: ON_SERVER,
   maxAge: 8 * 60 * 60 * 1000
 }));
 
@@ -81,7 +87,7 @@ process.on('unhandledRejection', function (error) {
 });
 
 if (require.main === module) {
-  app.listen(PORT, function (error) {
+  app.listen(PORT, HOST, function (error) {
     if (error && error.code === 'EADDRINUSE') {
       console.error('Port ' + PORT + ' is already in use. Stop the other Finpulse window, or close the app using that port, then try again.');
       process.exit(1);
@@ -90,7 +96,7 @@ if (require.main === module) {
       console.error('Finpulse could not start: ' + error.message);
       process.exit(1);
     }
-    console.log('Finpulse is running at http://localhost:' + PORT);
+    console.log('Finpulse is running at http://' + (HOST === '0.0.0.0' ? 'localhost' : HOST) + ':' + PORT);
   });
 }
 
