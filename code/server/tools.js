@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const db = require('./db.js');
 
 const MAX_WRONG_TRIES = 10;
@@ -71,40 +70,8 @@ async function logActivity(user, action) {
   }
 }
 
-let mailer = null;
-
-function usingSmtp() {
-  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
-}
-
 function emailReady() {
-  return usingSmtp() || Boolean(process.env.RESEND_API_KEY);
-}
-
-function smtpMailer() {
-  if (!mailer) {
-    const port = Number(process.env.SMTP_PORT) || 465;
-    mailer = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: port,
-      secure: port === 465,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-  }
-  return mailer;
-}
-
-async function sendBySmtp(to, subject, body) {
-  await smtpMailer().sendMail({
-    from: process.env.EMAIL_FROM || 'Finpulse <' + process.env.SMTP_USER + '>',
-    to: to,
-    subject: subject,
-    text: body
-  });
-  return true;
+  return Boolean(process.env.RESEND_API_KEY);
 }
 
 async function sendByResend(to, subject, body) {
@@ -141,11 +108,7 @@ async function sendEmail(to, subject, body) {
 
   let sent = false;
   try {
-    if (usingSmtp()) {
-      sent = await sendBySmtp(to, subject, body);
-    } else {
-      sent = await sendByResend(to, subject, body);
-    }
+    sent = await sendByResend(to, subject, body);
   } catch (error) {
     console.error('Email was not sent: ' + error.message);
   }
