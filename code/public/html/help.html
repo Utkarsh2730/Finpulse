@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e2126">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <script src="/js/theme.js"></script>
+  <title>Help · Finpulse</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="../css/sign-in.css">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo logo-link" href="/">Finpulse</a>
+    <p class="help"><a href="sign-in.html">Sign in</a></p>
+  </header>
+
+  <main class="content">
+    <article class="doc">
+      <h1>Help</h1>
+      <p class="updated">Answers to the most common questions</p>
+      <ul class="toc">
+        <li><a href="#signing-in">Signing in</a></li>
+        <li><a href="#claims">Sending claims</a></li>
+        <li><a href="#approvals">Approving claims</a></li>
+        <li><a href="#admins">Company admins</a></li>
+        <li><a href="#phone">Using your phone</a></li>
+        <li><a href="#contact">Still stuck?</a></li>
+      </ul>
+
+      <h2 id="signing-in">Signing in</h2>
+      <details>
+        <summary>I forgot my password</summary>
+        <p>On the sign-in page, choose Forgot password? and type your work email. If it has an account, you get a link to set a new password. The link works for 1 hour. Your company admin can also reset your password for you.</p>
+      </details>
+      <details>
+        <summary>My invite link does not work</summary>
+        <p>Invite links work once and expire after 7 days. Ask your company admin to use Resend invite on the Team page. The new link replaces the old one.</p>
+      </details>
+      <details>
+        <summary>How do I turn on two-step sign-in?</summary>
+        <p>Open Account, choose Set up two-step sign-in and scan the code with an authenticator app such as Google Authenticator or Microsoft Authenticator. After that, you type the 6-digit code from the app each time you sign in.</p>
+      </details>
+      <details>
+        <summary>I lost the phone with my authenticator app</summary>
+        <p>Ask your company admin to reset your password. That also turns off two-step sign-in, so you can sign in and set it up again on your new phone.</p>
+      </details>
+
+      <h2 id="claims">Sending claims</h2>
+      <details>
+        <summary>How do I send a claim?</summary>
+        <p>Open My expenses, fill in the title, category, date, amount and reason, attach the receipt and choose Submit claim. Receipts can be a PDF, PNG or JPG of up to 3 MB.</p>
+      </details>
+      <details>
+        <summary>Can Finpulse fill in the claim from my receipt?</summary>
+        <p>Yes. Attach a photo of the bill and choose Fill from receipt. Finpulse reads it inside your browser and fills in what it can find, such as the amount, date and GST. Check the details before you send.</p>
+      </details>
+      <details>
+        <summary>I paid in another currency</summary>
+        <p>Pick the currency you paid in and type the amount you paid. Finpulse changes it to rupees at the rate on the expense date.</p>
+      </details>
+      <details>
+        <summary>How do mileage claims work?</summary>
+        <p>Pick Mileage as the category and type the kilometres. Finpulse works out the amount from your company's rate per kilometre.</p>
+      </details>
+      <details>
+        <summary>I made a mistake in a claim I already sent</summary>
+        <p>While a claim is still waiting for a manager, choose Withdraw to edit. It goes back to your drafts, where you can fix it and send it again. After a manager has approved it, ask them or finance instead.</p>
+      </details>
+      <details>
+        <summary>What does each status mean?</summary>
+        <p>Draft means only you can see it. Pending means it is waiting for a manager. With finance means a manager approved it and finance gives the final decision. Approved means it will be paid. Paid shows the payment date. Rejected shows the reviewer's note.</p>
+      </details>
+      <details>
+        <summary>Why does my claim have a flag?</summary>
+        <p>Finpulse flags a claim when it looks like a duplicate of another one, or when it is above your company's limit for that category. Flagged claims can still be approved. The flag just asks the reviewer to take a closer look.</p>
+      </details>
+
+      <h2 id="approvals">Approving claims</h2>
+      <details>
+        <summary>Who reviews a claim?</summary>
+        <p>An employee's claim goes to their manager, then to finance. A manager's own claim goes to another manager. Nobody can approve their own claim. If nobody else can review a step, that step is skipped so the claim never gets stuck.</p>
+      </details>
+      <details>
+        <summary>I am away. Who approves for my team?</summary>
+        <p>On Approvals, use Away from work? to hand your approvals to another manager who is in. Choose Nobody, I review my own team when you are back.</p>
+      </details>
+      <details>
+        <summary>Can I approve several claims at once?</summary>
+        <p>Yes. Tick the claims in the list, or use Select all, then choose Approve selected. Check flagged claims one by one first.</p>
+      </details>
+      <details>
+        <summary>How does finance mark claims as paid?</summary>
+        <p>On the finance Approvals page, Ready to pay lists approved claims nobody has paid yet. Tick them, pick the payment date and choose Mark as paid. Each person gets an email.</p>
+      </details>
+      <details>
+        <summary>Can I download claims for my accounts software?</summary>
+        <p>Yes. On All claims, filter the list and choose Download CSV, Tally XML or Zoho Books CSV.</p>
+      </details>
+
+      <h2 id="admins">Company admins</h2>
+      <details>
+        <summary>Is Finpulse free?</summary>
+        <p>Yes. The free plan covers up to 5 active users a month. An active user is anyone who sends or decides a claim that month. Admins see how many are active on the Free plan card. While we run pilots, Finpulse is free for every team, so nobody is ever blocked, even above 5.</p>
+      </details>
+      <details>
+        <summary>How do I add people?</summary>
+        <p>On Team, use Add a person. Leave the password empty to email them an invite, or type one and send them their details yourself. You can change anyone's role or manager from their row.</p>
+      </details>
+      <details>
+        <summary>Can there be more than one admin?</summary>
+        <p>Yes. Use the ⋯ menu on a person's row and choose Make admin. Nobody can take away their own admin rights or remove themselves, so your company always keeps at least one admin.</p>
+      </details>
+      <details>
+        <summary>What happens when I remove someone?</summary>
+        <p>They are signed out and cannot sign in again. Their past claims stay on record, and any claim still waiting is still reviewed. If they were a manager, pick a new manager for their team.</p>
+      </details>
+      <details>
+        <summary>Can an admin approve claims?</summary>
+        <p>An admin sees every claim but does not approve or pay them. Managers and finance make those decisions. To let someone do both, give them the Manager or Finance manager role and make them an admin too.</p>
+      </details>
+
+      <h2 id="phone">Using your phone</h2>
+      <details>
+        <summary>Can I install Finpulse on my phone?</summary>
+        <p>Yes. On Android, open Account and choose Install. On iPhone, open Finpulse in Safari, tap the share button and choose Add to Home Screen.</p>
+      </details>
+      <details>
+        <summary>Do I need to refresh to see new claims?</summary>
+        <p>No. Open pages update by themselves within about 20 seconds, and straight away when you come back to the app.</p>
+      </details>
+
+      <h2 id="contact">Still stuck?</h2>
+      <p>Your company admin manages your Finpulse account and can reset passwords, fix roles and answer questions about your company's rules. For a decision on a claim, contact your manager or finance team.</p>
+    </article>
+  </main>
+
+  <footer class="foot">
+    <span>© 2026 Finpulse</span>
+    <nav class="links" aria-label="About Finpulse">
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+      <a href="help.html" aria-current="page">Help</a>
+    </nav>
+  </footer>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
