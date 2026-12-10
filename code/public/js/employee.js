@@ -1,11 +1,14 @@
 const RECEIPT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 const MAX_RECEIPT_SIZE = 3 * 1024 * 1024;
+const OCR_SCRIPT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const MONTH_WORDS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 let allClaims = [];
 let showAll = false;
 let editingId = null;
 let receiptName = '';
 let receiptData = '';
+let rules = { mileageRate: 9, limits: {}, currencies: ['INR'] };
 
 function fillMonths() {
   const select = document.getElementById('month');
@@ -27,8 +30,34 @@ function fillMonths() {
   }
 }
 
+function fillCurrencies() {
+  const select = document.getElementById('currency');
+  select.innerHTML = '';
+  for (let i = 0; i < rules.currencies.length; i++) {
+    const option = document.createElement('option');
+    option.value = rules.currencies[i];
+    option.textContent = currencyLabel(rules.currencies[i]);
+    select.appendChild(option);
+  }
+}
+
+async function loadRules() {
+  try {
+    rules = await getData('/claims/rules');
+  } catch (error) {
+    return;
+  }
+  fillCurrencies();
+  showFormParts();
+}
+
 async function loadClaims() {
-  allClaims = await getData('/claims');
+  try {
+    allClaims = await getData('/claims');
+  } catch (error) {
+    loadFailed(error);
+    return;
+  }
   showStats();
   showClaims();
 }
@@ -68,6 +97,13 @@ function showStats() {
   document.getElementById('claimedCount').textContent = plural(claimedCount, 'claim') + ' this month';
 }
 
+function managerWord() {
+  if (currentUser && currentUser.role !== 'employee') {
+    return 'a manager';
+  }
+  return 'your manager';
+}
+
 function claimNote(claim) {
   if (claim.status === 'draft') {
     return 'Saved as a draft. Only you can see it.';
@@ -76,13 +112,16 @@ function claimNote(claim) {
     return 'Waiting for a manager to review.';
   }
   if (claim.status === 'manager_approved') {
-    return 'Approved by your manager. Waiting for finance.';
+    return 'Approved by ' + managerWord() + '. Waiting for finance.';
+  }
+  if (claim.status === 'approved' && claim.paidAt) {
+    return 'Paid on ' + shortDate(claim.paidAt) + '.';
   }
   if (claim.reviewNote) {
     return '"' + claim.reviewNote + '"';
   }
   if (claim.status === 'approved') {
-    return 'Approved by your manager and finance.';
+    return 'Approved by ' + managerWord() + ' and finance. Waiting to be paid.';
   }
   return 'This claim was rejected.';
 }
@@ -116,8 +155,54 @@ function showClaims() {
   }
 }
 
+function smallButton(text, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'link';
+  button.textContent = text;
+  button.addEventListener('click', action);
+  return button;
+}
+
+async function toggleHistory(claim, item, button) {
+  const open = item.querySelector('.timeline');
+  if (open) {
+    open.remove();
+    button.textContent = 'Show history';
+    return;
+  }
+  try {
+    const events = await getData('/claims/' + claim.id + '/history');
+    item.appendChild(historyList(events));
+    button.textContent = 'Hide history';
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function withdrawClaim(claim) {
+  const sure = window.confirm('Take ' + claim.title + ' back to edit it? It goes back to your drafts until you submit it again.');
+  if (!sure) {
+    return;
+  }
+  try {
+    await sendData('/claims/' + claim.id + '/withdraw', {});
+    await loadClaims();
+    const fresh = allClaims.find(function (item) {
+      return item.id === claim.id;
+    });
+    if (fresh) {
+      editDraft(fresh);
+    }
+  } catch (error) {
+    window.alert(error.message);
+    loadClaims();
+  }
+}
+
 function claimItem(claim) {
   const item = document.createElement('li');
+  item.dataset.liveKey = 'mine-' + claim.id + '-' + claimStatus(claim);
 
   const top = document.createElement('div');
   top.className = 'claim-top';
@@ -132,11 +217,14 @@ function claimItem(claim) {
 
   const meta = document.createElement('p');
   meta.className = 'claim-meta';
-  meta.textContent = claim.code + ' · ' + shortDate(claim.date);
-
-  const badge = document.createElement('span');
-  badge.className = 'badge ' + claim.status;
-  badge.textContent = statusName(claim.status);
+  let metaText = claim.code + ' · ' + shortDate(claim.date);
+  if (foreignMoney(claim)) {
+    metaText = metaText + ' · ' + foreignMoney(claim);
+  }
+  if (claim.kilometres) {
+    metaText = metaText + ' · ' + claim.kilometres + ' km';
+  }
+  meta.textContent = metaText;
 
   const note = document.createElement('p');
   note.className = 'claim-note';
@@ -144,19 +232,28 @@ function claimItem(claim) {
 
   item.appendChild(top);
   item.appendChild(meta);
-  item.appendChild(badge);
+  item.appendChild(claimBadge(claim));
   item.appendChild(note);
 
+  const actions = document.createElement('div');
+  actions.className = 'claim-actions';
   if (claim.status === 'draft') {
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'link';
-    edit.textContent = 'Continue editing';
-    edit.addEventListener('click', function () {
+    actions.appendChild(smallButton('Continue editing', function () {
       editDraft(claim);
-    });
-    item.appendChild(edit);
+    }));
   }
+  if (claim.status === 'pending') {
+    actions.appendChild(smallButton('Withdraw to edit', function () {
+      withdrawClaim(claim);
+    }));
+  }
+  if (claim.status !== 'draft') {
+    const historyButton = smallButton('Show history', function () {
+      toggleHistory(claim, item, historyButton);
+    });
+    actions.appendChild(historyButton);
+  }
+  item.appendChild(actions);
 
   return item;
 }
@@ -185,6 +282,8 @@ function useReceipt(file) {
     receiptData = reader.result;
     document.getElementById('dropText').textContent = 'Attached: ' + file.name;
     document.getElementById('drop').classList.add('has-file');
+    document.getElementById('readReceipt').hidden = file.type === 'application/pdf';
+    document.getElementById('readStatus').textContent = '';
   });
   reader.readAsDataURL(file);
 }
@@ -214,6 +313,182 @@ function dropReceipt(event) {
   }
 }
 
+function loadOcr() {
+  return new Promise(function (resolve, reject) {
+    if (window.Tesseract) {
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = OCR_SCRIPT;
+    script.addEventListener('load', resolve);
+    script.addEventListener('error', reject);
+    document.head.appendChild(script);
+  });
+}
+
+function numbersIn(line) {
+  const found = line.match(/\d{1,3}(,\d{2,3})+(\.\d{1,2})?|\d+\.\d{1,2}|\d+/g) || [];
+  const numbers = [];
+  for (let i = 0; i < found.length; i++) {
+    numbers.push(Number(found[i].replaceAll(',', '')));
+  }
+  return numbers;
+}
+
+function findAmount(lines) {
+  const words = ['grand total', 'net amount', 'amount due', 'total amount', 'total', 'amount payable', 'balance'];
+  for (let w = 0; w < words.length; w++) {
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (lines[i].toLowerCase().includes(words[w]) && !lines[i].toLowerCase().includes('sub')) {
+        const numbers = numbersIn(lines[i]);
+        if (numbers.length > 0 && numbers[numbers.length - 1] > 0) {
+          return numbers[numbers.length - 1];
+        }
+      }
+    }
+  }
+  let biggest = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const decimals = lines[i].match(/\d[\d,]*\.\d{2}/g) || [];
+    for (let j = 0; j < decimals.length; j++) {
+      const number = Number(decimals[j].replaceAll(',', ''));
+      if (number > biggest) {
+        biggest = number;
+      }
+    }
+  }
+  return biggest;
+}
+
+function findDate(text) {
+  let match = text.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return match[1] + '-' + match[2] + '-' + match[3];
+  }
+  match = text.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (match) {
+    let year = match[3];
+    if (year.length === 2) {
+      year = '20' + year;
+    }
+    const month = Number(match[2]);
+    const day = Number(match[1]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    }
+  }
+  match = text.match(/(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,]*(\d{4})/i);
+  if (match) {
+    const month = MONTH_WORDS.indexOf(match[2].toLowerCase()) + 1;
+    return match[3] + '-' + String(month).padStart(2, '0') + '-' + String(match[1]).padStart(2, '0');
+  }
+  return '';
+}
+
+function findGst(lines) {
+  let total = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(cgst|sgst|igst|utgst)/i.test(lines[i])) {
+      const numbers = numbersIn(lines[i]);
+      if (numbers.length > 0) {
+        total = total + numbers[numbers.length - 1];
+      }
+    }
+  }
+  if (total === 0) {
+    for (let i = 0; i < lines.length; i++) {
+      if (/\bgst\b/i.test(lines[i]) && !/gstin/i.test(lines[i])) {
+        const numbers = numbersIn(lines[i]);
+        if (numbers.length > 1) {
+          total = numbers[numbers.length - 1];
+        }
+      }
+    }
+  }
+  return Math.round(total * 100) / 100;
+}
+
+function fillIfEmpty(id, value) {
+  const input = document.getElementById(id);
+  if (value && input.value === '') {
+    input.value = value;
+    return true;
+  }
+  return false;
+}
+
+async function readReceipt() {
+  const status = document.getElementById('readStatus');
+  const button = document.getElementById('readReceipt');
+  button.disabled = true;
+  status.textContent = 'Reading the receipt. This can take a few seconds.';
+  try {
+    await loadOcr();
+    const result = await window.Tesseract.recognize(receiptData, 'eng');
+    const text = result.data.text;
+    const lines = text.split('\n').filter(function (line) {
+      return line.trim() !== '';
+    });
+
+    const filled = [];
+    let shop = '';
+    for (let i = 0; i < lines.length && shop === ''; i++) {
+      if (/[a-z]{3,}/i.test(lines[i]) && !/invoice|receipt|bill|tax/i.test(lines[i])) {
+        shop = lines[i].trim().slice(0, 60);
+      }
+    }
+    if (fillIfEmpty('claimTitle', shop)) {
+      filled.push('title');
+    }
+    const amount = findAmount(lines);
+    if (document.getElementById('currency').value === 'INR' && fillIfEmpty('amount', amount > 0 ? amount.toFixed(2) : '')) {
+      filled.push('amount');
+    }
+    const date = findDate(text);
+    if (date) {
+      document.getElementById('date').value = date;
+      filled.push('date');
+    }
+    const gstin = text.toUpperCase().replace(/\s/g, '').match(/[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]/);
+    if (gstin && fillIfEmpty('gstin', gstin[0])) {
+      filled.push('GSTIN');
+    }
+    const gst = findGst(lines);
+    if (gst > 0 && fillIfEmpty('gstAmount', gst.toFixed(2))) {
+      filled.push('GST');
+    }
+
+    if (filled.length === 0) {
+      status.textContent = 'Could not read the details. Type them in yourself.';
+    } else {
+      status.textContent = 'Filled the ' + filled.join(', ') + '. Check them before you submit.';
+    }
+  } catch (error) {
+    status.textContent = 'Could not read the receipt. Check your connection, or type the details in.';
+  }
+  button.disabled = false;
+}
+
+function showFormParts() {
+  const category = document.getElementById('category').value;
+  const currency = document.getElementById('currency').value;
+  const isMileage = category === 'Mileage';
+  document.getElementById('amountRow').hidden = isMileage;
+  document.getElementById('kilometresRow').hidden = !isMileage;
+  document.getElementById('currencyNote').hidden = isMileage || currency === 'INR';
+  document.getElementById('gstBox').hidden = !isMileage && currency !== 'INR';
+  if (isMileage) {
+    document.getElementById('gstBox').hidden = true;
+    const km = Number(document.getElementById('kilometres').value);
+    let text = 'Paid at ' + money(rules.mileageRate) + ' per km.';
+    if (km > 0) {
+      text = text + ' This claim is ' + money(km * rules.mileageRate) + '.';
+    }
+    document.getElementById('mileageNote').textContent = text;
+  }
+}
+
 function resetForm() {
   document.getElementById('claimForm').reset();
   document.getElementById('date').value = today();
@@ -222,9 +497,20 @@ function resetForm() {
   document.getElementById('formHeading').textContent = 'New expense claim';
   document.getElementById('cancelDraft').hidden = true;
   document.getElementById('formError').textContent = '';
+  document.getElementById('readReceipt').hidden = true;
+  document.getElementById('readStatus').textContent = '';
   editingId = null;
   receiptName = '';
   receiptData = '';
+  showFormParts();
+}
+
+function setValue(id, value) {
+  if (value === null || value === undefined) {
+    document.getElementById(id).value = '';
+  } else {
+    document.getElementById(id).value = value;
+  }
 }
 
 function editDraft(claim) {
@@ -233,12 +519,17 @@ function editDraft(claim) {
   document.getElementById('formHeading').textContent = 'Edit draft ' + claim.code;
   document.getElementById('cancelDraft').hidden = false;
   document.getElementById('formDone').hidden = true;
-  document.getElementById('claimTitle').value = claim.title;
-  document.getElementById('category').value = claim.category;
-  document.getElementById('date').value = claim.date;
-  document.getElementById('reason').value = claim.reason;
-  if (claim.amount > 0) {
-    document.getElementById('amount').value = claim.amount;
+  document.getElementById('formWarn').hidden = true;
+  setValue('claimTitle', claim.title);
+  setValue('category', claim.category);
+  setValue('date', claim.date);
+  setValue('reason', claim.reason);
+  setValue('currency', claim.currency || 'INR');
+  setValue('kilometres', claim.kilometres);
+  setValue('gstAmount', claim.gstAmount);
+  setValue('gstin', claim.gstin);
+  if (claim.originalAmount > 0) {
+    document.getElementById('amount').value = claim.originalAmount;
   } else {
     document.getElementById('amount').value = '';
   }
@@ -246,44 +537,86 @@ function editDraft(claim) {
     document.getElementById('dropText').textContent = 'Attached: ' + claim.receiptName;
     document.getElementById('drop').classList.add('has-file');
   }
-  document.getElementById('claimTitle').focus();
+  showFormParts();
+  document.getElementById('claimForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('claimTitle').focus({ preventScroll: true });
 }
 
-async function saveClaim(status) {
+async function saveClaim(status, confirmDuplicate) {
   const errorBox = document.getElementById('formError');
   const doneBox = document.getElementById('formDone');
+  const warnBox = document.getElementById('formWarn');
   errorBox.textContent = '';
   doneBox.hidden = true;
+  warnBox.hidden = true;
 
   const claim = {
     title: document.getElementById('claimTitle').value,
     category: document.getElementById('category').value,
     date: document.getElementById('date').value,
     amount: document.getElementById('amount').value,
+    currency: document.getElementById('currency').value,
+    kilometres: document.getElementById('kilometres').value,
+    gstAmount: document.getElementById('gstAmount').value,
+    gstin: document.getElementById('gstin').value,
     reason: document.getElementById('reason').value,
     receiptName: receiptName,
     receipt: receiptData,
-    status: status
+    status: status,
+    confirmDuplicate: confirmDuplicate === true
   };
+  if (claim.category !== 'Mileage') {
+    claim.kilometres = '';
+  }
+  if (claim.category === 'Mileage' || claim.currency !== 'INR') {
+    claim.gstAmount = '';
+    claim.gstin = '';
+  }
 
   let address = '/claims';
   if (editingId) {
     address = '/claims/' + editingId;
   }
 
+  const buttons = document.querySelectorAll('#claimForm button');
+  setBusy(buttons, true);
   try {
-    await sendData(address, claim);
+    const result = await sendData(address, claim);
     resetForm();
     if (status === 'draft') {
       doneBox.textContent = 'Draft saved. You can finish it from Recent claims.';
     } else {
-      doneBox.textContent = 'Claim submitted. A manager will review it, then finance.';
+      doneBox.textContent = 'Claim submitted for ' + money(result.amount) + '. A manager will review it, then finance.';
+      if (result.status === 'manager_approved') {
+        doneBox.textContent = 'Claim submitted for ' + money(result.amount) + '. No other manager can review it, so it went straight to finance.';
+      }
+      if (result.status === 'approved') {
+        doneBox.textContent = 'Claim submitted for ' + money(result.amount) + '. Nobody else can review it, so it is approved.';
+      }
     }
     doneBox.hidden = false;
+    if (status === 'draft') {
+      showToast('Draft saved.');
+    } else {
+      showToast('Claim sent for ' + money(result.amount) + '.');
+    }
+    if (result.warning) {
+      warnBox.textContent = result.warning;
+      warnBox.hidden = false;
+    }
     await loadClaims();
   } catch (error) {
+    setBusy(buttons, false);
+    if (error.status === 409 && error.data && error.data.duplicate) {
+      const sure = window.confirm(error.message + '\n\nPress OK to submit it anyway, or Cancel to check it first.');
+      if (sure) {
+        await saveClaim(status, true);
+        return;
+      }
+    }
     errorBox.textContent = error.message;
   }
+  setBusy(buttons, false);
 }
 
 function submitClaim(event) {
@@ -298,16 +631,24 @@ function saveDraft() {
 function startEmployee() {
   fillMonths();
   document.getElementById('date').value = today();
+  document.getElementById('date').max = today();
   document.getElementById('month').addEventListener('change', showStats);
   document.getElementById('viewAll').addEventListener('click', toggleAll);
   document.getElementById('receipt').addEventListener('change', pickReceipt);
+  document.getElementById('camera').addEventListener('change', pickReceipt);
+  document.getElementById('readReceipt').addEventListener('click', readReceipt);
   document.getElementById('drop').addEventListener('dragover', dragOver);
   document.getElementById('drop').addEventListener('dragleave', dragLeave);
   document.getElementById('drop').addEventListener('drop', dropReceipt);
+  document.getElementById('category').addEventListener('change', showFormParts);
+  document.getElementById('currency').addEventListener('change', showFormParts);
+  document.getElementById('kilometres').addEventListener('input', showFormParts);
   document.getElementById('claimForm').addEventListener('submit', submitClaim);
   document.getElementById('saveDraft').addEventListener('click', saveDraft);
   document.getElementById('cancelDraft').addEventListener('click', resetForm);
+  loadRules();
   openPage();
+  onLiveChange(loadClaims);
 }
 
 async function openPage() {

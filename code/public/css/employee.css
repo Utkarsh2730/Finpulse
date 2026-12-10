@@ -873,10 +873,12 @@ h1 {
 }
 
 .filter {
+  max-width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--field);
   border-radius: 5px;
   background: var(--card);
+  text-overflow: ellipsis;
 }
 
 .claims-table {
@@ -912,4 +914,259 @@ h1 {
 .claims-table td.empty {
   color: var(--muted);
   text-align: center;
+}
+
+.badge.paid {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.receipt-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: -6px;
+}
+
+.receipt-tools .btn {
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .camera-button {
+    display: none;
+  }
+}
+
+.receipt-tools .btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.field-note {
+  margin-top: -10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.field .field-note {
+  margin-top: 0;
+}
+
+.gst {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sunk);
+}
+
+.gst summary {
+  color: var(--brand);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gst .two {
+  margin-top: 14px;
+}
+
+.warn {
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.claim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.claim-actions:empty {
+  display: none;
+}
+
+.timeline {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+  border-left: 2px solid var(--line);
+}
+
+.timeline li {
+  position: relative;
+  padding: 0 0 12px 4px;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: -25px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--soft);
+}
+
+.timeline li.submitted::before {
+  background: var(--amber);
+}
+
+.timeline li.manager_approved::before,
+.timeline li.approved::before {
+  background: var(--green);
+}
+
+.timeline li.rejected::before {
+  background: var(--red);
+}
+
+.timeline li.paid::before {
+  background: var(--brand);
+}
+
+.timeline-what {
+  font-weight: 500;
+}
+
+.timeline-when {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.timeline-note {
+  margin-top: 4px;
+  color: var(--label);
+  font-size: 12px;
+}
+
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.flags:empty {
+  display: none;
+}
+
+.flag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.flag.red {
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.flag.amber {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.flag.grey {
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  color: var(--label);
+}
+
+.flag.green {
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.steps {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  color: var(--label);
+  line-height: 1.7;
+}
+
+.qr {
+  width: 180px;
+  margin-bottom: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#twoStepSetup,
+#twoStepOff {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+#twoStepSetup[hidden],
+#twoStepOff[hidden] {
+  display: none;
+}
+
+#twoStepCard .buttons,
+#installCard .buttons {
+  margin-top: 16px;
+}
+
+#twoStepCard .flag {
+  margin-top: 14px;
+}
+
+#twoStepCard .message,
+#twoStepCard .done {
+  margin-top: 14px;
+}
+
+.theme-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.theme-pick label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.theme-pick input,
+.check input,
+.pick {
+  accent-color: var(--brand);
+}
+
+code {
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.optional {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
 }
