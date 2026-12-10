@@ -296,6 +296,19 @@ router.post('/signout', async function (req, res) {
   res.json({ ok: true });
 });
 
+router.get('/session', async function (req, res) {
+  if (!req.session.email) {
+    res.json({ signedIn: false });
+    return;
+  }
+  const user = await db.get('SELECT * FROM users WHERE email = ?', [req.session.email]);
+  if (!user || user.removed === 1 || req.session.key !== tools.sessionKey(user)) {
+    res.json({ signedIn: false });
+    return;
+  }
+  res.json({ signedIn: true, user: await userInfo(user) });
+});
+
 router.get('/me', signedIn, async function (req, res) {
   res.json(await userInfo(req.user));
 });

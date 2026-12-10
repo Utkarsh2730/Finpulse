@@ -119,9 +119,10 @@ signInForm.addEventListener('submit', signIn);
 
 async function skipIfSignedIn() {
   try {
-    const response = await fetch('/api/me');
-    if (response.ok) {
-      goToPortal(await response.json());
+    const response = await fetch('/api/session');
+    const data = await response.json();
+    if (data.signedIn) {
+      goToPortal(data.user);
     }
   } catch (error) {
     return;

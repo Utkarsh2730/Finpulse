@@ -51,6 +51,12 @@ async function askForLink(event) {
 const token = new URLSearchParams(window.location.search).get('token') || '';
 
 async function checkLink() {
+  if (!token) {
+    document.getElementById('heading').textContent = 'This link does not work';
+    document.getElementById('intro').textContent = 'This page needs the link from your email. Ask for a new one below.';
+    document.getElementById('newLink').hidden = false;
+    return;
+  }
   try {
     const response = await fetch('/api/password/token?token=' + encodeURIComponent(token));
     const data = await response.json();
