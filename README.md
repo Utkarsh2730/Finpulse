@@ -72,6 +72,7 @@ A company can have several managers. On the Team page the admin picks who each e
 
 **Accounts**
 - Forgot password: a reset link by email, valid for 1 hour.
+- Strong passwords: at least 8 characters, and not a common password, a keyboard or number run, one repeated character, or one that contains the person's name, email or company name. A hint under each new password field says weak, okay or strong as you type. The same rules (`code/public/js/password-rules.js`) run in the page and on the server for sign-up, invite and reset links, adding a person, an admin reset and Change password. Passwords set before these rules keep working.
 - Two-step sign-in with an authenticator app, from the Account page.
 - Emails when a claim needs someone, is decided or is paid.
 

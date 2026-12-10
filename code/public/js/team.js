@@ -377,7 +377,7 @@ async function removePerson(person) {
 }
 
 async function resetPassword(person) {
-  let question = 'Type a new password for ' + person.name + ' (at least 8 characters).';
+  let question = 'Type a new password for ' + person.name + ' (at least 8 characters, not a common or easy to guess one).';
   if (person.twoStep) {
     question = question + ' This also turns off their two-step sign-in.';
   }
