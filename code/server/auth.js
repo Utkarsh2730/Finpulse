@@ -3,6 +3,12 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const db = require('./db.js');
 const tools = require('./tools.js');
+const passwordRules = require('../public/js/password-rules.js');
+
+async function companyNameOf(companyId) {
+  const company = await db.get('SELECT name FROM companies WHERE id = ?', [companyId]);
+  return company ? company.name : '';
+}
 
 const router = express.Router();
 const clean = tools.clean;
@@ -99,8 +105,9 @@ router.post('/companies', async function (req, res) {
     res.status(400).json({ error: 'Enter a valid work email.' });
     return;
   }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Use a password of at least 8 characters.' });
+  const signUpProblem = passwordRules.problem(password, { name: name, email: email, company: companyName });
+  if (signUpProblem) {
+    res.status(400).json({ error: signUpProblem });
     return;
   }
   if (await emailTaken(email)) {
@@ -224,8 +231,8 @@ router.get('/password/token', async function (req, res) {
     res.status(404).json({ error: 'This link has expired or was already used. Ask for a new one.' });
     return;
   }
-  const user = await db.get('SELECT name, email FROM users WHERE id = ?', [saved.user_id]);
-  res.json({ name: user.name, email: user.email, kind: saved.kind });
+  const user = await db.get('SELECT name, email, company_id FROM users WHERE id = ?', [saved.user_id]);
+  res.json({ name: user.name, email: user.email, kind: saved.kind, company: await companyNameOf(user.company_id) });
 });
 
 router.post('/password/set', async function (req, res) {
@@ -235,8 +242,10 @@ router.post('/password/set', async function (req, res) {
     res.status(404).json({ error: 'This link has expired or was already used. Ask for a new one.' });
     return;
   }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Use a password of at least 8 characters.' });
+  const owner = await db.get('SELECT name, email, company_id FROM users WHERE id = ?', [saved.user_id]);
+  const linkProblem = passwordRules.problem(password, { name: owner.name, email: owner.email, company: await companyNameOf(owner.company_id) });
+  if (linkProblem) {
+    res.status(400).json({ error: linkProblem });
     return;
   }
   const usedNow = await db.run('UPDATE tokens SET used = 1 WHERE id = ? AND used = 0', [saved.id]);
@@ -365,9 +374,12 @@ router.post('/team/people', signedIn, adminOnly, async function (req, res) {
     res.status(400).json({ error: 'Pick a role.' });
     return;
   }
-  if (password !== '' && password.length < 8) {
-    res.status(400).json({ error: 'Use a password of at least 8 characters, or leave it empty to send an invite.' });
-    return;
+  if (password !== '') {
+    const newPersonProblem = passwordRules.problem(password, { name: name, email: email, company: await companyNameOf(req.user.company_id) });
+    if (newPersonProblem) {
+      res.status(400).json({ error: newPersonProblem + ' Or leave it empty to send an invite.' });
+      return;
+    }
   }
   const existing = await db.get('SELECT removed FROM users WHERE email = ?', [email]);
   if (existing && existing.removed === 1) {
@@ -519,8 +531,9 @@ router.post('/team/password', signedIn, adminOnly, async function (req, res) {
     res.status(400).json({ error: 'Use Change password for your own account.' });
     return;
   }
-  if (password.length < 8) {
-    res.status(400).json({ error: 'Use a password of at least 8 characters.' });
+  const resetProblem = passwordRules.problem(password, { name: person.name, email: email, company: await companyNameOf(req.user.company_id) });
+  if (resetProblem) {
+    res.status(400).json({ error: resetProblem });
     return;
   }
 
@@ -540,8 +553,13 @@ router.post('/me/password', signedIn, async function (req, res) {
     res.status(400).json({ error: 'Your current password is wrong.' });
     return;
   }
-  if (newPassword.length < 8) {
-    res.status(400).json({ error: 'Use a new password of at least 8 characters.' });
+  const changeProblem = passwordRules.problem(newPassword, { name: req.user.name, email: req.user.email, company: await companyNameOf(req.user.company_id) });
+  if (changeProblem) {
+    res.status(400).json({ error: changeProblem });
+    return;
+  }
+  if (bcrypt.compareSync(newPassword, req.user.password_hash)) {
+    res.status(400).json({ error: 'Pick a password you have not used here before.' });
     return;
   }
 

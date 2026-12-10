@@ -66,6 +66,7 @@ async function checkLink() {
       document.getElementById('newLink').hidden = false;
       return;
     }
+    window.passwordInfo = { name: data.name, email: data.email, company: data.company };
     if (data.kind === 'invite') {
       document.getElementById('heading').textContent = 'Welcome to Finpulse, ' + data.name.split(' ')[0];
       document.getElementById('intro').textContent = 'Set a password for ' + data.email + ' to finish joining your team.';
@@ -83,8 +84,9 @@ async function checkLink() {
 async function savePassword(event) {
   event.preventDefault();
   const password = document.getElementById('password').value;
-  if (password.length < 8) {
-    showError('Use a password of at least 8 characters.');
+  const problem = window.passwordRules ? window.passwordRules.problem(password, window.passwordInfo || {}) : (password.length < 8 ? 'Use at least 8 characters.' : '');
+  if (problem) {
+    showError(problem);
     return;
   }
   if (password !== document.getElementById('again').value) {

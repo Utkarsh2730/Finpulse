@@ -1043,3 +1043,45 @@ select.filter,
 .fine a {
   text-decoration: underline;
 }
+
+.pw-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.pw-hint::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0;
+}
+
+.pw-hint.weak {
+  color: #a3412f;
+}
+
+.pw-hint.okay {
+  color: #8a5a00;
+}
+
+.pw-hint.strong {
+  color: #127a6c;
+}
+
+html[data-theme="dark"] .pw-hint.weak {
+  color: #f29a86;
+}
+
+html[data-theme="dark"] .pw-hint.okay {
+  color: #f3c97a;
+}
+
+html[data-theme="dark"] .pw-hint.strong {
+  color: #5fd3bf;
+}

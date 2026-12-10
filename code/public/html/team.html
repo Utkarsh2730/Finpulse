@@ -150,7 +150,7 @@
             </div>
             <div class="field">
               <label for="newPassword">New password *</label>
-              <input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+              <input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters" data-password-hint="1" data-use-me="1">
             </div>
             <p class="message" id="passwordError" role="alert"></p>
             <p class="done" id="passwordDone" hidden>Your password is changed. Use it the next time you sign in.</p>
@@ -190,7 +190,7 @@
             </div>
             <div class="field">
               <label for="personPassword">Password</label>
-              <input id="personPassword" type="password" autocomplete="off" placeholder="Leave empty to send an invite">
+              <input id="personPassword" type="password" autocomplete="off" placeholder="Leave empty to send an invite" data-password-hint="1" data-name-field="personName" data-email-field="personEmail" data-use-company="1">
               <p class="field-note">Leave it empty and Finpulse emails them a link to set their own password.</p>
             </div>
             <p class="message" id="personError" role="alert"></p>
@@ -258,6 +258,8 @@
 
   <script src="../js/helpers.js"></script>
   <script src="../js/plan.js"></script>
+  <script src="/js/password-rules.js"></script>
+  <script src="/js/password-hint.js"></script>
   <script src="../js/team.js"></script>
   <script src="../js/portal.js"></script>
   <script src="/js/app.js"></script>
