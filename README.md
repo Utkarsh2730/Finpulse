@@ -90,6 +90,8 @@ A company can have several managers. On the Team page the admin picks who each e
 | `RESEND_API_KEY` | Sends emails through Resend. Without it, emails are kept and shown to the admin on the Team page. |
 | `EMAIL_FROM` | The sender, for example `Finpulse <hello@yourdomain.com>`. |
 | `APP_URL` | The site address used in email links, for example `https://finpulse-liart.vercel.app`. |
+| `NODE_ENV` | Set to `production` on your own server. The sign-in cookie is then sent over HTTPS only. Vercel does this by itself. |
+| `PORT`, `HOST` | Where Finpulse listens. Default `3000` on every address. On a server behind Caddy or Nginx, use `HOST=127.0.0.1` so only the web server can reach it. |
 
 ## Moving the live site to PostgreSQL
 
