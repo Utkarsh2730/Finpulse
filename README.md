@@ -72,6 +72,9 @@ A company can have several managers. On the Team page the admin picks who each e
 
 **Accounts**
 - Forgot password: a reset link by email, valid for 1 hour.
+- Sign-up limits: one network can create at most 5 companies a day, and 30 sign-up tries in 10 minutes.
+- `GET /api/health` answers `{"ok":true}` to the outside world. Only a request made on the server itself (no proxy in between) also gets the database kind and company count.
+- Unknown pages get a Finpulse "Page not found" page, and unknown API routes a JSON `Not found.`, instead of the framework's default message.
 - Strong passwords: at least 8 characters, and not a common password, a keyboard or number run, one repeated character, or one that contains the person's name, email or company name. A hint under each new password field says weak, okay or strong as you type. The same rules (`code/public/js/password-rules.js`) run in the page and on the server for sign-up, invite and reset links, adding a person, an admin reset and Change password. Passwords set before these rules keep working.
 - Two-step sign-in with an authenticator app, from the Account page.
 - Emails when a claim needs someone, is decided or is paid.

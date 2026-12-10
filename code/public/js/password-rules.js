@@ -96,7 +96,9 @@
     const lettersOnly = lower.replace(/[^a-z]/g, '');
     const parts = personalParts(info);
     for (let i = 0; i < parts.length; i++) {
-      if (plain.includes(parts[i]) || core.includes(letters(parts[i])) || lettersOnly.includes(parts[i])) {
+      const partLetters = letters(parts[i]);
+      const lettersMatch = partLetters.length >= 3 && (core.includes(partLetters) || lettersOnly.includes(partLetters));
+      if (plain.includes(parts[i]) || lettersMatch) {
         return 'Do not use your name, email or company name in it.';
       }
     }

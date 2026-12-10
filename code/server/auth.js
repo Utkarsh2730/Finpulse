@@ -82,7 +82,21 @@ function adminOnly(req, res, next) {
   next();
 }
 
+const SIGNUPS_PER_DAY = 5;
+const SIGNUP_TRIES_PER_TEN_MINUTES = 30;
+const ONE_DAY = 24 * 60 * 60 * 1000;
+const TEN_MINUTES = 10 * 60 * 1000;
+
 router.post('/companies', async function (req, res) {
+  const network = req.ip || 'unknown';
+  if ((await tools.addTry('signup-try:' + network, TEN_MINUTES)) > SIGNUP_TRIES_PER_TEN_MINUTES) {
+    res.status(429).json({ error: 'Too many sign-up tries from this network. Wait 10 minutes and try again.' });
+    return;
+  }
+  if ((await tools.triesSoFar('signup:' + network, ONE_DAY)) >= SIGNUPS_PER_DAY) {
+    res.status(429).json({ error: 'Too many companies were created from this network today. Try again tomorrow, or ask for help on the Help page.' });
+    return;
+  }
   const companyName = clean(req.body.companyName);
   const name = clean(req.body.name);
   const teamSize = clean(req.body.teamSize);
@@ -134,6 +148,7 @@ router.post('/companies', async function (req, res) {
   }
 
   const user = await db.get('SELECT * FROM users WHERE id = ?', [newUser.lastInsertRowid]);
+  await tools.addTry('signup:' + network, ONE_DAY);
   await tools.logActivity(user, user.name + ' registered ' + companyName);
   req.session.email = user.email;
   req.session.key = tools.sessionKey(user);
