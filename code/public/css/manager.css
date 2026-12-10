@@ -212,6 +212,17 @@
   border-color: var(--brand);
 }
 
+.details-intro.warn {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--amber-bg);
+  color: #7a4d0a;
+}
+
+html[data-theme="dark"] .details-intro.warn {
+  color: #f3c97a;
+}
+
 .details-intro {
   font-weight: 500;
 }

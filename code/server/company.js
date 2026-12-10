@@ -102,7 +102,7 @@ router.get('/company/activity', signedIn, adminOnly, async function (req, res) {
 });
 
 router.get('/company/emails', signedIn, adminOnly, async function (req, res) {
-  if (process.env.RESEND_API_KEY) {
+  if (tools.emailReady()) {
     res.json({ sending: true, emails: [] });
     return;
   }
