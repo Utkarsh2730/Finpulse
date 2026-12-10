@@ -315,8 +315,20 @@ async function copyDetails() {
   document.getElementById('copyDetails').textContent = 'Copied';
 }
 
-function showInvite(name, link) {
-  document.getElementById('detailsIntro').textContent = name + ' is invited. Finpulse emailed them this link. You can also send it yourself.';
+function inviteText(name, result) {
+  if (result.emailed) {
+    return name + ' is invited. Finpulse emailed them this link. You can also send it yourself.';
+  }
+  if (result.emailReady) {
+    return 'The email to ' + name + ' could not be sent just now. Copy the link below and send it to them yourself, or try Resend invite later.';
+  }
+  return 'Not emailed. Email sending is not set up yet, so ' + name + ' did not get this invite. Copy the link below and send it to them yourself, for example on WhatsApp.';
+}
+
+function showInvite(name, link, result) {
+  const intro = document.getElementById('detailsIntro');
+  intro.textContent = inviteText(name, result);
+  intro.classList.toggle('warn', !result.emailed);
   document.getElementById('detailsText').textContent = link;
   document.getElementById('detailsNote').textContent = 'The link works once and expires in 7 days.';
   document.getElementById('copyDetails').textContent = 'Copy link';
@@ -331,9 +343,13 @@ async function resendInvite(person, button) {
   button.disabled = true;
   try {
     const result = await sendData('/team/invite', { email: person.email });
-    showToast('A new invite is on its way to ' + person.name + '.');
-    showInvite(person.name, result.inviteLink);
-    document.getElementById('detailsIntro').textContent = 'A new invite is on its way to ' + person.name + '. Their old link no longer works. You can also send this one yourself.';
+    showInvite(person.name, result.inviteLink, result);
+    if (result.emailed) {
+      showToast('A new invite is on its way to ' + person.name + '.');
+      document.getElementById('detailsIntro').textContent = 'A new invite is on its way to ' + person.name + '. Their old link no longer works. You can also send this one yourself.';
+    } else {
+      showToast('New link made. It was not emailed, so send it yourself.');
+    }
     showActivity();
     showEmails();
   } catch (error) {
@@ -404,7 +420,7 @@ async function addPerson(event) {
     if (result.inviteFailed) {
       errorBox.textContent = result.error;
     } else if (result.inviteLink) {
-      showInvite(name, result.inviteLink);
+      showInvite(name, result.inviteLink, result);
     } else {
       showDetails(name + ' is added. Send them these details.', name, email.trim().toLowerCase(), password);
     }

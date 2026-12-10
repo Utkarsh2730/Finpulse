@@ -405,25 +405,25 @@ router.post('/team/people', signedIn, adminOnly, async function (req, res) {
   }
 
   await db.run('UPDATE users SET invited = 1 WHERE id = ?', [added.lastInsertRowid]);
-  let link;
+  let invite;
   try {
-    link = await sendInvite(req, { id: added.lastInsertRowid, name: name, email: email });
+    invite = await sendInvite(req, { id: added.lastInsertRowid, name: name, email: email });
   } catch (error) {
     console.error('Could not create the invite: ' + error.message);
-    res.status(201).json({ ok: true, inviteFailed: true, error: name + ' was added, but the invite could not be sent. Use Resend invite on their row.' });
+    res.status(201).json({ ok: true, inviteFailed: true, error: name + ' was added, but the invite could not be made. Use Resend invite on their row.' });
     return;
   }
   await tools.logActivity(req.user, req.user.name + ' invited ' + name + ' as ' + title);
-  res.status(201).json({ ok: true, inviteLink: link });
+  res.status(201).json({ ok: true, inviteLink: invite.link, emailed: invite.emailed, emailReady: tools.emailReady() });
 });
 
 async function sendInvite(req, person) {
   const token = await tools.makeToken(person.id, 'invite', 7 * 24);
   const link = tools.siteAddress(req) + '/set-password?token=' + token;
-  await tools.sendEmail(person.email, req.user.name + ' invited you to Finpulse',
+  const emailed = await tools.sendEmail(person.email, req.user.name + ' invited you to Finpulse',
     'Hi ' + person.name + ',\n\n' + req.user.name + ' added you to Finpulse, where your team submits and approves expenses.\n' +
     'Set your password here within 7 days:\n' + link + '\n\nFinpulse');
-  return link;
+  return { link: link, emailed: emailed };
 }
 
 async function stillAdmin(tx, user) {
@@ -453,16 +453,16 @@ router.post('/team/invite', signedIn, adminOnly, async function (req, res) {
     res.status(429).json({ error: 'Too many invites sent. Wait 5 minutes and try again.' });
     return;
   }
-  let link;
+  let invite;
   try {
-    link = await sendInvite(req, person);
+    invite = await sendInvite(req, person);
   } catch (error) {
     console.error('Could not resend the invite: ' + error.message);
-    res.status(502).json({ error: 'The invite could not be sent. Try again in a few minutes.' });
+    res.status(502).json({ error: 'The invite could not be made. Try again in a few minutes.' });
     return;
   }
   await tools.logActivity(req.user, req.user.name + ' sent a new invite to ' + person.name);
-  res.json({ ok: true, inviteLink: link });
+  res.json({ ok: true, inviteLink: invite.link, emailed: invite.emailed, emailReady: tools.emailReady() });
 });
 
 router.post('/team/remove', signedIn, adminOnly, async function (req, res) {

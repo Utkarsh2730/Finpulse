@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 const db = require('./db.js');
 
 const MAX_WRONG_TRIES = 10;
@@ -70,39 +71,88 @@ async function logActivity(user, action) {
   }
 }
 
+let mailer = null;
+
+function usingSmtp() {
+  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+function emailReady() {
+  return usingSmtp() || Boolean(process.env.RESEND_API_KEY);
+}
+
+function smtpMailer() {
+  if (!mailer) {
+    const port = Number(process.env.SMTP_PORT) || 465;
+    mailer = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: port,
+      secure: port === 465,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+      }
+    });
+  }
+  return mailer;
+}
+
+async function sendBySmtp(to, subject, body) {
+  await smtpMailer().sendMail({
+    from: process.env.EMAIL_FROM || 'Finpulse <' + process.env.SMTP_USER + '>',
+    to: to,
+    subject: subject,
+    text: body
+  });
+  return true;
+}
+
+async function sendByResend(to, subject, body) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + process.env.RESEND_API_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM || 'Finpulse <onboarding@resend.dev>',
+      to: [to],
+      subject: subject,
+      text: body
+    })
+  });
+  if (!response.ok) {
+    console.error('Email was not sent: ' + response.status);
+    return false;
+  }
+  return true;
+}
+
 async function sendEmail(to, subject, body) {
   const saved = await db.run(`
     INSERT INTO emails (to_address, subject, body)
     VALUES (?, ?, ?)
   `, [to, subject, body]);
 
-  if (!process.env.RESEND_API_KEY) {
-    console.log('Email to ' + to + ': ' + subject);
-    return;
+  if (!emailReady()) {
+    console.log('Email not sent, no email service set up. To ' + to + ': ' + subject);
+    return false;
   }
 
+  let sent = false;
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + process.env.RESEND_API_KEY,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Finpulse <onboarding@resend.dev>',
-        to: [to],
-        subject: subject,
-        text: body
-      })
-    });
-    if (response.ok) {
-      await db.run('UPDATE emails SET sent = 1 WHERE id = ?', [saved.lastInsertRowid]);
+    if (usingSmtp()) {
+      sent = await sendBySmtp(to, subject, body);
     } else {
-      console.error('Email was not sent: ' + response.status);
+      sent = await sendByResend(to, subject, body);
     }
   } catch (error) {
     console.error('Email was not sent: ' + error.message);
   }
+  if (sent) {
+    await db.run('UPDATE emails SET sent = 1 WHERE id = ?', [saved.lastInsertRowid]);
+  }
+  return sent;
 }
 
 async function makeToken(userId, kind, hours) {
@@ -223,6 +273,7 @@ module.exports = {
   addEvent: addEvent,
   logActivity: logActivity,
   sendEmail: sendEmail,
+  emailReady: emailReady,
   makeToken: makeToken,
   findToken: findToken,
   tooManyTries: tooManyTries,
