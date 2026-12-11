@@ -4,7 +4,7 @@ Expense approvals for small teams. Employees submit claims, a manager approves t
 
 ## How people get in
 
-1. **A company registers** on the home page (`/`) with its name, the admin's name, team size, work email and password. That person becomes the **company admin** and is signed in straight away. The admin has their own Admin portal and is not part of the approval chain, so the finance manager does not have to be the admin.
+1. **A company registers** on the home page (`/`) with its name, the admin's name, team size, work email and password. Team size (1-5, 6-10, 11-50, 51-200 or 200+ people) is only information about the company: the free plan and any future pricing count active users, not this answer. Companies that chose the older 1-10 option keep it, and the server still accepts it. That person becomes the **company admin** and is signed in straight away. The admin has their own Admin portal and is not part of the approval chain, so the finance manager does not have to be the admin. In a small team the founder usually checks and pays every claim: ticking **I also approve and pay claims** at sign-up makes them the finance manager as well as the admin. Claims from employees with no manager then come straight to them, and the Admin portal shows a shorter small-team checklist until a manager is added.
 2. **The admin adds the team** from the Team page:
    - One person at a time with the **Add a person** form on the Team page: name, job title, work email, role (employee, manager, finance manager or admin) and a password the admin types in, or an email invite.
    - The admin can change anyone's role later from the dropdown next to their name. The admin cannot change their own role, so the company never loses its admin.

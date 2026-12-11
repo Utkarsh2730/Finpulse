@@ -13,7 +13,8 @@ async function companyNameOf(companyId) {
 const router = express.Router();
 const clean = tools.clean;
 
-const TEAM_SIZES = ['1-10 people', '11-50 people', '51-200 people', '200+ people'];
+const TEAM_SIZES = ['1-5 people', '6-10 people', '11-50 people', '51-200 people', '200+ people'];
+const OLD_TEAM_SIZES = ['1-10 people'];
 const ROLES = ['employee', 'manager', 'finance', 'admin'];
 const DEFAULT_TITLES = ['Employee', 'Manager', 'Finance manager', 'Admin'];
 
@@ -98,6 +99,7 @@ router.post('/companies', async function (req, res) {
     return;
   }
   const companyName = clean(req.body.companyName);
+  const founderRole = req.body.approver === true ? 'finance' : 'admin';
   const name = clean(req.body.name);
   const teamSize = clean(req.body.teamSize);
   const email = clean(req.body.email).toLowerCase();
@@ -111,7 +113,7 @@ router.post('/companies', async function (req, res) {
     res.status(400).json({ error: 'Names can be up to 100 characters.' });
     return;
   }
-  if (!TEAM_SIZES.includes(teamSize)) {
+  if (!TEAM_SIZES.includes(teamSize) && !OLD_TEAM_SIZES.includes(teamSize)) {
     res.status(400).json({ error: 'Pick a team size.' });
     return;
   }
@@ -139,8 +141,8 @@ router.post('/companies', async function (req, res) {
   try {
     newUser = await db.run(`
       INSERT INTO users (company_id, name, email, password_hash, role, is_admin, title)
-      VALUES (?, ?, ?, ?, 'admin', 1, 'Admin')
-    `, [newCompany.lastInsertRowid, name, email, hash]);
+      VALUES (?, ?, ?, ?, ?, 1, ?)
+    `, [newCompany.lastInsertRowid, name, email, hash, founderRole, founderRole === 'finance' ? 'Founder' : 'Admin']);
   } catch (error) {
     await db.run('DELETE FROM companies WHERE id = ?', [newCompany.lastInsertRowid]);
     res.status(409).json({ error: 'This email already has a Finpulse account.' });
@@ -149,7 +151,11 @@ router.post('/companies', async function (req, res) {
 
   const user = await db.get('SELECT * FROM users WHERE id = ?', [newUser.lastInsertRowid]);
   await tools.addTry('signup:' + network, ONE_DAY);
-  await tools.logActivity(user, user.name + ' registered ' + companyName);
+  if (founderRole === 'finance') {
+    await tools.logActivity(user, user.name + ' registered ' + companyName + ' and will approve and pay claims');
+  } else {
+    await tools.logActivity(user, user.name + ' registered ' + companyName);
+  }
   req.session.email = user.email;
   req.session.key = tools.sessionKey(user);
   res.status(201).json(await userInfo(user));
