@@ -1,4 +1,4 @@
-const CACHE = 'finpulse-v2';
+const CACHE = 'finpulse-v3';
 const SHELL = [
   '/offline.html',
   '/css/employee.css',
