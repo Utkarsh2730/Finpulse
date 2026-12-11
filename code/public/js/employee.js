@@ -8,6 +8,7 @@ let showAll = false;
 let editingId = null;
 let receiptName = '';
 let receiptData = '';
+let scanNumber = 0;
 let rules = { mileageRate: 9, limits: {}, currencies: ['INR'] };
 
 function fillMonths() {
@@ -284,6 +285,9 @@ function useReceipt(file) {
     document.getElementById('drop').classList.add('has-file');
     document.getElementById('readReceipt').hidden = file.type === 'application/pdf';
     document.getElementById('readStatus').textContent = '';
+    if (file.type !== 'application/pdf') {
+      readReceipt();
+    }
   });
   reader.readAsDataURL(file);
 }
@@ -421,11 +425,17 @@ function fillIfEmpty(id, value) {
 async function readReceipt() {
   const status = document.getElementById('readStatus');
   const button = document.getElementById('readReceipt');
+  scanNumber = scanNumber + 1;
+  const thisScan = scanNumber;
+  const photo = receiptData;
   button.disabled = true;
   status.textContent = 'Reading the receipt. This can take a few seconds.';
   try {
     await loadOcr();
-    const result = await window.Tesseract.recognize(receiptData, 'eng');
+    const result = await window.Tesseract.recognize(photo, 'eng');
+    if (thisScan !== scanNumber) {
+      return;
+    }
     const text = result.data.text;
     const lines = text.split('\n').filter(function (line) {
       return line.trim() !== '';
@@ -446,8 +456,9 @@ async function readReceipt() {
       filled.push('amount');
     }
     const date = findDate(text);
-    if (date) {
-      document.getElementById('date').value = date;
+    const dateBox = document.getElementById('date');
+    if (date && (dateBox.value === '' || dateBox.value === today())) {
+      dateBox.value = date;
       filled.push('date');
     }
     const gstin = text.toUpperCase().replace(/\s/g, '').match(/[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]/);
@@ -459,15 +470,22 @@ async function readReceipt() {
       filled.push('GST');
     }
 
-    if (filled.length === 0) {
+    const foundSomething = shop !== '' || amount > 0 || Boolean(date) || Boolean(gstin) || gst > 0;
+    if (filled.length === 0 && foundSomething) {
+      status.textContent = 'Read the receipt. Kept the details you already typed.';
+    } else if (filled.length === 0) {
       status.textContent = 'Could not read the details. Type them in yourself.';
     } else {
       status.textContent = 'Filled the ' + filled.join(', ') + '. Check them before you submit.';
     }
   } catch (error) {
-    status.textContent = 'Could not read the receipt. Check your connection, or type the details in.';
+    if (thisScan === scanNumber) {
+      status.textContent = 'Could not read the receipt. Check your connection, or type the details in.';
+    }
   }
-  button.disabled = false;
+  if (thisScan === scanNumber) {
+    button.disabled = false;
+  }
 }
 
 function showFormParts() {
@@ -490,6 +508,9 @@ function showFormParts() {
 }
 
 function resetForm() {
+  scanNumber = scanNumber + 1;
+  document.getElementById('readReceipt').disabled = false;
+  document.getElementById('readStatus').textContent = '';
   document.getElementById('claimForm').reset();
   document.getElementById('date').value = today();
   document.getElementById('dropText').innerHTML = 'Drop your receipt here, or <u>browse files</u>';
