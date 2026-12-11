@@ -124,7 +124,8 @@ async function startPortal() {
   }
 
   const portals = document.body.dataset.portal.split(' ');
-  if (!portals.includes(me.role)) {
+  const adminWithAnotherJob = me.isAdmin && portals.includes('admin');
+  if (!portals.includes(me.role) && !adminWithAnotherJob) {
     window.location.href = me.role + '.html';
     return;
   }
@@ -205,6 +206,9 @@ async function startPortal() {
   }
   if (me.role !== 'employee') {
     addExpenseLinks(me, ['expenses', 'overview', 'reports'].includes(page));
+  }
+  if (me.isAdmin && me.role !== 'admin') {
+    addOverviewLinks(me, page);
   }
   addTabBar();
   startLiveUpdates();
@@ -321,6 +325,46 @@ function addExpenseLinks(me, onExpensePage) {
   const chip = document.querySelector('.workspace-chip');
   if (chip) {
     chip.textContent = 'Your expenses';
+  }
+}
+
+const OVERVIEW_ICON = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>';
+const APPROVALS_ICON = '<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+
+function navLink(href, icon, text, tabText, active) {
+  const link = document.createElement('a');
+  link.className = active ? 'nav-item active' : 'nav-item';
+  link.href = href;
+  link.dataset.tab = tabText;
+  link.innerHTML = icon;
+  link.appendChild(document.createTextNode(' ' + text + ' '));
+  return link;
+}
+
+function addOverviewLinks(me, page) {
+  const nav = document.querySelector('.sidebar nav') || document.querySelector('nav');
+  if (!nav) {
+    return;
+  }
+  if (page === 'admin') {
+    const overview = nav.querySelector('a[href="admin.html"]');
+    const approvals = navLink(me.role + '.html', APPROVALS_ICON, 'Approvals', 'Approvals', false);
+    if (overview && overview.nextSibling) {
+      nav.insertBefore(approvals, overview.nextSibling);
+    } else {
+      nav.appendChild(approvals);
+    }
+    setText('workspaceChip', 'Admin workspace');
+    return;
+  }
+  if (!nav.querySelector('a[href="admin.html"]')) {
+    const overview = navLink('admin.html', OVERVIEW_ICON, 'Company overview', 'Company', false);
+    const team = document.getElementById('teamNav');
+    if (team && team.parentNode === nav) {
+      nav.insertBefore(overview, team);
+    } else {
+      nav.appendChild(overview);
+    }
   }
 }
 

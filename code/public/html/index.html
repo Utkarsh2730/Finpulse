@@ -57,7 +57,8 @@
             <div class="field">
               <label for="teamSize">Team size</label>
               <select id="teamSize" name="teamSize">
-                <option>1-10 people</option>
+                <option>1-5 people</option>
+                <option>6-10 people</option>
                 <option>11-50 people</option>
                 <option>51-200 people</option>
                 <option>200+ people</option>
@@ -68,6 +69,13 @@
             <label for="email">Work email</label>
             <input id="email" name="email" type="email" autocomplete="email" placeholder="you@fin.company" required>
             <span class="hint">You become the company admin. You can make someone else admin later.</span>
+          </div>
+          <div class="field">
+            <label class="check">
+              <input type="checkbox" id="approver" name="approver">
+              <span>I also approve and pay claims</span>
+            </label>
+            <span class="hint">Tick this if you check and pay your team's claims yourself, as in most small teams. You become the finance manager as well as the admin, and claims come straight to you.</span>
           </div>
           <div class="field">
             <label for="password">Password</label>

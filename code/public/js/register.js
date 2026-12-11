@@ -12,7 +12,8 @@ async function registerCompany(event) {
     name: document.getElementById('name').value,
     teamSize: document.getElementById('teamSize').value,
     email: document.getElementById('email').value,
-    password: document.getElementById('password').value
+    password: document.getElementById('password').value,
+    approver: document.getElementById('approver').checked
   };
 
   let response;

@@ -70,13 +70,22 @@ function showSetup(team) {
     }
   }
 
-  const steps = [
+  const smallTeam = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'finance' && managers === 0;
+  let steps = [
     [finance > 0, 'Add your finance manager', 'Finance gives the final approval and marks claims as paid. Until then, a manager approval is final and nobody can mark claims paid.'],
     [managers > 0, 'Add your managers', 'Managers give the first approval for their team.'],
     [employees > 0 && withoutManager === 0, 'Add your employees and pick who they report to', employees === 0 ? 'Nobody can send claims yet.' : plural(withoutManager, 'employee') + ' without a manager. Their claims go to every manager.'],
     [budgets > 0, 'Set a monthly budget for each team', 'Optional. Managers and finance see how much of the budget is used.'],
     [team.length > 1 && invited === 0, 'Everyone has accepted their invite', invitedNote(invited)]
   ];
+
+  if (smallTeam) {
+    steps = [
+      [true, 'You approve and pay claims', 'Claims from your team come straight to you, and you mark them as paid. Add a manager only if someone else should check claims first.'],
+      [employees > 0, 'Add your team', employees === 0 ? 'Nobody can send claims yet.' : plural(employees, 'teammate') + ' can send claims to you.'],
+      [team.length > 1 && invited === 0, 'Everyone has accepted their invite', invitedNote(invited)]
+    ];
+  }
 
   const list = document.getElementById('setupList');
   list.innerHTML = '';
