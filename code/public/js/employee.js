@@ -1,6 +1,10 @@
 const RECEIPT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
 const MAX_RECEIPT_SIZE = 3 * 1024 * 1024;
 const OCR_SCRIPT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const PDF_SCRIPT = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+const PDF_SCRIPT_HASH = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e';
+const PDF_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const PDF_PAGES_TO_READ = 5;
 const MONTH_WORDS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 let allClaims = [];
@@ -283,11 +287,9 @@ function useReceipt(file) {
     receiptData = reader.result;
     document.getElementById('dropText').textContent = 'Attached: ' + file.name;
     document.getElementById('drop').classList.add('has-file');
-    document.getElementById('readReceipt').hidden = file.type === 'application/pdf';
+    document.getElementById('readReceipt').hidden = false;
     document.getElementById('readStatus').textContent = '';
-    if (file.type !== 'application/pdf') {
-      readReceipt();
-    }
+    readReceipt();
   });
   reader.readAsDataURL(file);
 }
@@ -329,6 +331,103 @@ function loadOcr() {
     script.addEventListener('error', reject);
     document.head.appendChild(script);
   });
+}
+
+function loadPdfReader() {
+  return new Promise(function (resolve, reject) {
+    if (window.pdfjsLib) {
+      resolve();
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = PDF_SCRIPT;
+    script.integrity = PDF_SCRIPT_HASH;
+    script.crossOrigin = 'anonymous';
+    script.addEventListener('load', function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+      resolve();
+    });
+    script.addEventListener('error', reject);
+    document.head.appendChild(script);
+  });
+}
+
+function bytesOf(dataUrl) {
+  const text = atob(dataUrl.split(',')[1]);
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) {
+    bytes[i] = text.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function linesOfPage(content) {
+  const rows = [];
+  for (let i = 0; i < content.items.length; i++) {
+    const item = content.items[i];
+    if (!item.str || item.str.trim() === '') {
+      continue;
+    }
+    const y = Math.round(item.transform[5]);
+    let row = null;
+    for (let j = 0; j < rows.length; j++) {
+      if (Math.abs(rows[j].y - y) <= 3) {
+        row = rows[j];
+      }
+    }
+    if (!row) {
+      row = { y: y, parts: [] };
+      rows.push(row);
+    }
+    row.parts.push({ x: item.transform[4], text: item.str });
+  }
+  rows.sort(function (a, b) {
+    return b.y - a.y;
+  });
+  return rows.map(function (row) {
+    row.parts.sort(function (a, b) {
+      return a.x - b.x;
+    });
+    return row.parts.map(function (part) {
+      return part.text;
+    }).join(' ').replace(/\s+/g, ' ').trim();
+  });
+}
+
+async function readPdf(dataUrl) {
+  await loadPdfReader();
+  const pdf = await window.pdfjsLib.getDocument({ data: bytesOf(dataUrl), isEvalSupported: false }).promise;
+  let lines = [];
+  const pageNumbers = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, PDF_PAGES_TO_READ); n++) {
+    pageNumbers.push(n);
+  }
+  if (!pageNumbers.includes(pdf.numPages)) {
+    pageNumbers.push(pdf.numPages);
+  }
+  for (let i = 0; i < pageNumbers.length; i++) {
+    const page = await pdf.getPage(pageNumbers[i]);
+    lines = lines.concat(linesOfPage(await page.getTextContent()));
+  }
+  const text = lines.join('\n');
+  if (text.replace(/\s/g, '').length >= 20) {
+    return text;
+  }
+  const first = await pdf.getPage(1);
+  const viewport = first.getViewport({ scale: 2 });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  await first.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+  await loadOcr();
+  const result = await window.Tesseract.recognize(canvas.toDataURL('image/png'), 'eng');
+  return result.data.text;
+}
+
+async function readPhoto(dataUrl) {
+  await loadOcr();
+  const result = await window.Tesseract.recognize(dataUrl, 'eng');
+  return result.data.text;
 }
 
 function numbersIn(line) {
@@ -431,12 +530,15 @@ async function readReceipt() {
   button.disabled = true;
   status.textContent = 'Reading the receipt. This can take a few seconds.';
   try {
-    await loadOcr();
-    const result = await window.Tesseract.recognize(photo, 'eng');
+    let text;
+    if (photo.startsWith('data:application/pdf')) {
+      text = await readPdf(photo);
+    } else {
+      text = await readPhoto(photo);
+    }
     if (thisScan !== scanNumber) {
       return;
     }
-    const text = result.data.text;
     const lines = text.split('\n').filter(function (line) {
       return line.trim() !== '';
     });
@@ -479,7 +581,9 @@ async function readReceipt() {
       status.textContent = 'Filled the ' + filled.join(', ') + '. Check them before you submit.';
     }
   } catch (error) {
-    if (thisScan === scanNumber) {
+    if (thisScan === scanNumber && photo.startsWith('data:application/pdf')) {
+      status.textContent = 'Could not read this PDF. Type the details in yourself. It is still attached.';
+    } else if (thisScan === scanNumber) {
       status.textContent = 'Could not read the receipt. Check your connection, or type the details in.';
     }
   }
