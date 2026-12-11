@@ -41,7 +41,7 @@ A company can have several managers. On the Team page the admin picks who each e
 
 **For employees**
 - Submit a claim with a receipt (PDF, PNG or JPG, up to 3 MB), or take a photo of the bill with the phone camera.
-- **Receipt scan** starts by itself when a photo of the bill is attached or taken, and fills the title, amount, date, GSTIN and GST in fields that are still empty (the date only if it is still today). It runs in the browser with Tesseract.js. **Fill from receipt** reads it again. PDFs are not read. A newer photo or a reset form cancels a scan that is still running.
+- **Receipt scan** starts by itself when any receipt is attached (PDF, PNG or JPG, by file picker, drag and drop or the camera) and fills the title, amount, date, GSTIN and GST in fields that are still empty (the date only if it is still today). Photos are read in the browser with Tesseract.js. PDFs are read with PDF.js 3.11.174 (loaded from jsDelivr with an integrity hash): the text inside a digital PDF is used directly from its first five pages and its last page, and a scanned PDF's first page is drawn and read like a photo. **Fill from receipt** reads it again. A newer file or a reset form cancels a scan that is still running.
 - GST bills: add the GST amount and the seller's GSTIN.
 - Mileage: pick Mileage, type the kilometres, and Finpulse works out the amount at the company rate.
 - Other currencies: pay in US dollars, euros, pounds and more. Finpulse changes it to rupees at the rate on the expense date (from frankfurter.dev).
