@@ -489,6 +489,50 @@ function findDate(text) {
   return '';
 }
 
+const GSTIN_PATTERN = /[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]/;
+const AS_DIGIT = { O: '0', D: '0', Q: '0', I: '1', L: '1', S: '5', B: '8', Z: '2', G: '6' };
+const AS_LETTER = { '0': 'O', '1': 'I', '5': 'S', '8': 'B', '2': 'Z', '6': 'G' };
+const DIGIT_SPOTS = [0, 1, 7, 8, 9, 10];
+const LETTER_SPOTS = [2, 3, 4, 5, 6, 11];
+
+function fixGstin(piece) {
+  const chars = piece.split('');
+  for (let i = 0; i < DIGIT_SPOTS.length; i++) {
+    const spot = DIGIT_SPOTS[i];
+    chars[spot] = AS_DIGIT[chars[spot]] || chars[spot];
+  }
+  for (let i = 0; i < LETTER_SPOTS.length; i++) {
+    const spot = LETTER_SPOTS[i];
+    chars[spot] = AS_LETTER[chars[spot]] || chars[spot];
+  }
+  if (chars[13] === '7' || chars[13] === '2') {
+    chars[13] = 'Z';
+  }
+  return chars.join('');
+}
+
+function findGstin(text) {
+  const upper = text.toUpperCase();
+  const clean = upper.replace(/\s/g, '').match(GSTIN_PATTERN);
+  if (clean) {
+    return clean[0];
+  }
+  const lines = upper.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    if (!/GST/.test(lines[i])) {
+      continue;
+    }
+    const compact = lines[i].replace(/GSTIN|GST\s*NO|GST\s*NUMBER|GST/g, ' ').replace(/[^A-Z0-9]/g, '');
+    for (let start = 0; start + 15 <= compact.length; start++) {
+      const fixed = fixGstin(compact.slice(start, start + 15));
+      if (GSTIN_PATTERN.test(fixed) && fixed === fixed.match(GSTIN_PATTERN)[0]) {
+        return fixed;
+      }
+    }
+  }
+  return '';
+}
+
 function findGst(lines) {
   let total = 0;
   for (let i = 0; i < lines.length; i++) {
@@ -563,8 +607,8 @@ async function readReceipt() {
       dateBox.value = date;
       filled.push('date');
     }
-    const gstin = text.toUpperCase().replace(/\s/g, '').match(/[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]/);
-    if (gstin && fillIfEmpty('gstin', gstin[0])) {
+    const gstin = findGstin(text);
+    if (gstin && fillIfEmpty('gstin', gstin)) {
       filled.push('GSTIN');
     }
     const gst = findGst(lines);
